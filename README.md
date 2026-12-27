@@ -14,6 +14,14 @@ Real-time smoke, CO and heat alarms from Nest Protect on Homey Pro.
   It is optional — the [manual setup](#authentication) works too. Use Firefox, not
   Chrome or Edge; see below for why.
 
+## Screenshots
+
+<p>
+  <a href="docs/screenshots/device.png"><img src="docs/screenshots/device.png" alt="A mains-powered Nest Protect" width="250"></a>
+</p>
+
+A mains-powered Protect. Battery-powered units do not carry the Home tile.
+
 ## Why this exists
 
 Google's Smart Device Management API — the supported, documented way to reach
