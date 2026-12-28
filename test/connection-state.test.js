@@ -5,8 +5,8 @@ const assert = require('node:assert');
 const EventEmitter = require('events');
 const Module = require('module');
 
-// homey finnes bare på en Homey. Appklassen trenger bare en baseklasse å
-// arve fra for det som testes her.
+// homey only exists on a Homey. The app class only needs a base class to
+// inherit from for what is tested here.
 const originalLoad = Module._load;
 Module._load = function load(request, ...rest) {
   if (request === 'homey') return { App: class {} };
@@ -19,8 +19,8 @@ const { NestAuthError } = require('../lib/nest-auth');
 
 const MINUTE = 60 * 1000;
 
-// En app med falsk klokke. Timerne går bare når testen skrur klokka fram, så
-// fem minutters venting tar ingen tid.
+// An app with a fake clock. The timers only fire when the test advances the clock, so
+// five minutes of waiting takes no time.
 function makeApp() {
   let now = 0;
   const timers = new Map();
@@ -50,7 +50,7 @@ function makeApp() {
 const networkError = () => new Error('fetch failed');
 const signedOut = () => new NestAuthError('USER_LOGGED_OUT', { retryable: false, code: 'USER_LOGGED_OUT' });
 
-test('et nettverksbrudd på fire minutter merker ikke enhetene', () => {
+test('a four minute network outage does not mark the devices', () => {
   const { app, advance } = makeApp();
   app.setConnected(true);
   app.setConnected(false, networkError());
@@ -62,7 +62,7 @@ test('et nettverksbrudd på fire minutter merker ikke enhetene', () => {
   assert.equal(app.devicesOnline(), true);
 });
 
-test('et brudd som varer over fem minutter merker enhetene', () => {
+test('an outage lasting more than five minutes marks the devices', () => {
   const { app, advance } = makeApp();
   app.setConnected(true);
   app.setConnected(false, networkError());
@@ -72,7 +72,7 @@ test('et brudd som varer over fem minutter merker enhetene', () => {
   assert.equal(app.devicesOnline(), false);
 });
 
-test('statusen er frakoblet med en gang, selv om enhetene venter', () => {
+test('the status is disconnected at once, even though the devices wait', () => {
   const { app } = makeApp();
   app.setConnected(true);
   app.setConnected(false, networkError());
@@ -81,7 +81,7 @@ test('statusen er frakoblet med en gang, selv om enhetene venter', () => {
   assert.equal(app.devicesOnline(), true);
 });
 
-test('en innloggingsfeil merker enhetene med en gang', () => {
+test('a sign-in error marks the devices at once', () => {
   const { app } = makeApp();
   app.setConnected(true);
   app.setConnected(false, signedOut());
@@ -89,7 +89,7 @@ test('en innloggingsfeil merker enhetene med en gang', () => {
   assert.deepEqual(app.announced, [true, false]);
 });
 
-test('manglende verdier merker enhetene med en gang', () => {
+test('missing values mark the devices at once', () => {
   const { app } = makeApp();
   const missing = new Error('The cookie is missing');
   missing.needsUser = true;
@@ -98,7 +98,7 @@ test('manglende verdier merker enhetene med en gang', () => {
   assert.deepEqual(app.announced, [false]);
 });
 
-test('et nettverksbrudd som går over i utlogging, vises med en gang', () => {
+test('a network outage that turns into a sign-out is shown at once', () => {
   const { app } = makeApp();
   app.setConnected(true);
   app.setConnected(false, networkError());
@@ -107,7 +107,7 @@ test('et nettverksbrudd som går over i utlogging, vises med en gang', () => {
   assert.deepEqual(app.announced, [true, false]);
 });
 
-test('to raske lagringer gir én omstart', () => {
+test('two quick saves give one restart', () => {
   const { app, advance } = makeApp();
   let restarts = 0;
   app.restart = () => { restarts += 1; };
@@ -116,16 +116,16 @@ test('to raske lagringer gir én omstart', () => {
   advance(200);
   app.scheduleRestart();
   advance(1000);
-  assert.equal(restarts, 0, 'venter på at den andre verdien lander');
+  assert.equal(restarts, 0, 'waiting for the second value to land');
   advance(1000);
   assert.equal(restarts, 1);
 });
 
-test('en vekking mens løkka er opptatt går ikke tapt', async () => {
+test('a wake while the loop is busy is not lost', async () => {
   const { app } = makeApp();
   app.wake();
 
-  // Ville ellers sovet en halvtime.
+  // Would otherwise have slept for half an hour.
   const result = await Promise.race([
     app._sleep(30 * MINUTE).then(() => 'woke'),
     new Promise((resolve) => setImmediate(() => resolve('still asleep'))),
@@ -133,7 +133,7 @@ test('en vekking mens løkka er opptatt går ikke tapt', async () => {
   assert.equal(result, 'woke');
 });
 
-test('en husket vekking gjelder bare én søvn', async () => {
+test('a remembered wake only applies to one sleep', async () => {
   const { app } = makeApp();
   app.wake();
   await app._sleep(30 * MINUTE);

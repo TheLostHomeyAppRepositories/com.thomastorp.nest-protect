@@ -6,9 +6,9 @@ const {
   SETTING_ISSUE_TOKEN, SETTING_COOKIE, SETTING_API_KEY,
 } = require('../../lib/protect-config');
 
-// Varslerne finnes allerede i appens tilstand når paringen åpnes, siden løkka
-// startet ved oppstart. Paringen henter derfor ikke noe selv — den venter bare
-// på at den første hentingen skal være ferdig.
+// The alarms are already in the app's state when pairing opens, since the loop
+// started at startup. So pairing fetches nothing itself, it only waits for the
+// first fetch to finish.
 const WAIT_TIMEOUT_MS = 30000;
 
 class ProtectDriver extends Homey.Driver {
@@ -16,23 +16,23 @@ class ProtectDriver extends Homey.Driver {
     this.log('Nest Protect driver started');
   }
 
-  // Reparasjon: ny innlogging mot Nest, startet fra enheten selv.
+  // Repair: a new sign-in to Nest, started from the device itself.
   //
-  // Homey tilbyr Reparer når enheten er utilgjengelig, som er nettopp når
-  // cookien har utløpt. Legitimasjonen er app-global, så dette gjenoppretter
-  // alle varslerne samtidig — det står i visningen, slik at ingen tror de må
-  // gjøre det sju ganger.
+  // Homey offers Repair when the device is unavailable, which is exactly when the
+  // cookie has expired. The credentials are app-global, so this restores all the
+  // alarms at once; the view says so, so nobody thinks they have to do it seven
+  // times.
   async onRepair(session, device) {
     this.log(`Repair started from ${device.getName()}`);
 
-    // Begge verdiene fylles ut på forhånd. Første utgave lot cookie-feltet stå
-    // tomt for å slippe å sende hemmeligheten ut i grensesnittet, men da så det
-    // ut som om legitimasjonen var slettet — og et trykk på Lagre ga
-    // «Cookien mangler», som forsterket inntrykket. Innstillingssiden viser
-    // den likevel, så gevinsten var innbilt og forvirringen ekte.
+    // Both values are filled in beforehand. The first version left the cookie field
+    // empty to avoid sending the secret out to the UI, but then it looked as if the
+    // credentials had been deleted, and pressing Save gave "The cookie is missing",
+    // which reinforced the impression. The settings page shows it anyway, so the gain
+    // was imagined and the confusion real.
     session.setHandler('getCredentials', async () => {
-      // Bare en nøkkel brukeren selv har lagt inn. Den innebygde vises ikke,
-      // så et tomt felt fortsatt betyr «bruk den innebygde».
+      // Only a key the user has entered. The built-in one is not shown, so an empty
+      // field still means "use the built-in one".
       const { issueToken, cookie, apiKeyOverride } = readSettings(this.homey.settings);
       return { issueToken, cookie, apiKey: apiKeyOverride };
     });
@@ -46,18 +46,18 @@ class ProtectDriver extends Homey.Driver {
     session.setHandler('saveCredentials', async (input) => {
       const current = readSettings(this.homey.settings);
       const issueToken = String((input && input.issueToken) || '').trim() || current.issueToken;
-      // Blankt felt betyr behold, ikke slett. En reparasjon skal aldri kunne
-      // gjøre tilstanden verre enn den var da den ble åpnet.
+      // A blank field means keep, not delete. A repair must never be able to leave
+      // things worse than they were when it was opened.
       const cookie = String((input && input.cookie) || '').trim() || current.cookie;
       const apiKey = String((input && input.apiKey) || '').trim() || current.apiKeyOverride;
 
-      // Samme validering som appen selv bruker, så en avkortet innliming
-      // stoppes her framfor å bli lagret og feile stille et minutt senere.
+      // The same validation the app itself uses, so a truncated paste is stopped here
+      // rather than being saved and failing silently a minute later.
       const problems = validate({ issueToken, cookie, apiKey: apiKey || current.apiKey });
       if (problems.length > 0) throw new Error(this.homey.__(`error.${problems[0]}`));
 
-      // Nøkkelen først: hver skriving får appen til å koble til på nytt, og
-      // den siste skal ha alle verdiene på plass.
+      // The key first: every write makes the app reconnect, and the last one must have
+      // all the values in place.
       if (apiKey !== current.apiKeyOverride) await this.homey.settings.set(SETTING_API_KEY, apiKey);
       await this.homey.settings.set(SETTING_ISSUE_TOKEN, issueToken);
       await this.homey.settings.set(SETTING_COOKIE, cookie);
@@ -69,10 +69,10 @@ class ProtectDriver extends Homey.Driver {
   async onPairListDevices() {
     const app = this.homey.app;
 
-    // Uten innstillinger finnes det ingenting å vente på. Første utgave ventet
-    // likevel hele tidsavbruddet før den sa fra, så de som prøvde å legge til
-    // enheter før oppsettet satt og så på en spinner i 30 sekunder — og fikk
-    // beskjeden først da de trodde appen hadde hengt seg.
+    // Without settings there is nothing to wait for. The first version still waited
+    // out the whole timeout before saying so, so those who tried to add devices before
+    // the setup was done watched a spinner for 30 seconds, and only got the message
+    // when they thought the app had hung.
     if (!app.status().configured) throw new Error(this.homey.__('error.notConfigured'));
 
     const states = await this._waitForStates(app);
@@ -84,8 +84,8 @@ class ProtectDriver extends Homey.Driver {
     return [...states.values()].map(({ state, label }) => ({
       name: label,
       data: {
-        // Serienummeret følger enheten gjennom bytte av navn, rom og nettverk,
-        // så Homey kjenner den igjen som samme fysiske enhet.
+        // The serial number follows the device through changes of name, room and network,
+        // so Homey recognises it as the same physical device.
         id: state.id,
       },
       capabilities: capabilitiesFor(state),
@@ -97,8 +97,8 @@ class ProtectDriver extends Homey.Driver {
     }));
   }
 
-  // Hvorfor lista er tom, formulert slik at brukeren vet hva han skal gjøre.
-  // Den tekniske årsaken hører hjemme i loggen, ikke i en dialog midt i paring.
+  // Why the list is empty, phrased so the user knows what to do. The technical cause
+  // belongs in the log, not in a dialog in the middle of pairing.
   _explainEmpty(app) {
     const status = app.status();
 
@@ -112,8 +112,8 @@ class ProtectDriver extends Homey.Driver {
     return this.homey.__('error.noDevices');
   }
 
-  // Venter på at appen publiserer, i stedet for å polle. Har den allerede
-  // publisert, vet vi svaret med en gang og trenger ikke vente i det hele tatt.
+  // Waits for the app to publish, instead of polling. If it has already published,
+  // we know the answer right away and do not need to wait at all.
   _waitForStates(app) {
     const known = app.states();
     if (known.size > 0) return Promise.resolve(known);
@@ -131,7 +131,7 @@ class ProtectDriver extends Homey.Driver {
       };
 
       const onStates = (states) => finish(states);
-      // Uten opprydding her ville hver avbrutte paring etterlatt en lytter.
+      // Without cleanup here every cancelled pairing would leave a listener behind.
       const timer = this.homey.setTimeout(() => finish(app.states()), WAIT_TIMEOUT_MS);
 
       app.protect.on('states', onStates);

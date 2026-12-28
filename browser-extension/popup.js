@@ -15,9 +15,9 @@
   };
   const KEYS = ['issueToken', 'cookie', 'capturedAt', 'apiKey', 'googleCookie', 'googleCapturedAt'];
 
-  // Firefox lar brukeren trekke tilbake nettstedstilgang etter installasjon.
-  // Uten den ser utvidelsen aldri forespørselen, og popupen ville stått og
-  // ventet for alltid uten å si hvorfor.
+  // Firefox lets the user withdraw site access after installation. Without it the
+  // extension never sees the request, and the popup would sit waiting forever
+  // without saying why.
   async function hasHostAccess() {
     try {
       return await api.permissions.contains(HOSTS);
@@ -26,16 +26,16 @@
     }
   }
 
-  // En forespørsel uten økt-cookie betyr som regel at siden gjenbrukte sin egen
-  // innlogging i stedet for å spørre Google. Å tømme nettstedsdata tvinger en ny
-  // innlogging. Rådet var tidligere å slå av sporingsbeskyttelsen, men en bruker
-  // fikk en innloggingsløkke av det, og begge våre egne fangster virket med den på.
+  // A request without a session cookie usually means the page reused its own session
+  // instead of asking Google. Clearing site data forces a new sign-in. The advice
+  // used to be to turn off tracking protection, but one user got a sign-in loop from
+  // that, and both our own captures worked with it on.
   const FIREFOX_ETP_HINT = ' In Firefox, click the shield in the address bar on home.nest.com, '
     + 'choose Clear cookies and site data, reload and sign in again. Keep Enhanced Tracking Protection on.';
 
-  // Google roterer delene av cookien i løpet av minutter. En fangst som har
-  // ligget en stund kan allerede være foreldet, så alderen vises og brukeren
-  // bes laste siden på nytt når den blir gammel.
+  // Google rotates parts of the cookie within minutes. A capture that has been
+  // sitting for a while may already be stale, so the age is shown and the user is
+  // asked to reload the page when it gets old.
   const STALE_MS = 5 * 60 * 1000;
 
   function problem(text) {
@@ -52,10 +52,10 @@
     return api.storage.session.get(KEYS);
   }
 
-  // To fangster kan finnes side om side. Fra home.nest.com kommer issueToken og
-  // en cookie som virker for begge veiene inn; fra home.google.com kommer
-  // API-nøkkelen og en cookie som bare virker sammen med den. Finnes begge,
-  // brukes cookien fra home.nest.com, så appen kan bruke begge veiene.
+  // Two captures can exist side by side. From home.nest.com come the issueToken and
+  // a cookie that works for both ways in; from home.google.com come the API key and
+  // a cookie that only works together with it. If both exist, the cookie from
+  // home.nest.com is used, so the app can use both routes.
   function choose(values) {
     const nest = Boolean(values.issueToken) && hasSessionCookie(values.cookie);
     const google = Boolean(values.apiKey) && hasWebCookies(values.googleCookie);
@@ -69,9 +69,9 @@
     };
   }
 
-  // Kopier-knappene gjorde tidligere ingenting når verdien manglet eller
-  // utklippstavla nektet: feilen havnet i en uhåndtert promise og brukeren så
-  // ingenting. Nå sier knappen alltid hva som skjedde.
+  // The Copy buttons used to do nothing when the value was missing or the clipboard
+  // refused: the error ended up in an unhandled promise and the user saw nothing.
+  // Now the button always says what happened.
   async function copy(text, what, missing) {
     if (!text) {
       $('status').textContent = missing;
@@ -104,10 +104,10 @@
       return;
     }
 
-    // Tokenet ble fanget, så siden har lastet. Mangler økt-cookien likevel, er
-    // det ikke utlogging utvidelsen kan se — derfor listes navnene, aldri
-    // verdiene, så feilen forklarer seg selv. Har vi en brukbar fangst fra
-    // home.google.com, er den nok, og da er det ingen grunn til å stoppe her.
+    // The token was captured, so the page has loaded. If the session cookie is still
+    // missing, it is not a sign-out the extension can see, so the names are listed,
+    // never the values, so the error explains itself. If we have a usable capture from
+    // home.google.com, that is enough, and then there is no reason to stop here.
     if (!chosen.nest && !chosen.google) {
       show(false);
       const names = cookieNames(cookie);
@@ -133,8 +133,8 @@
   const openGoogle = () => api.tabs.create({ url: 'https://home.google.com/' });
   $('openGoogle').addEventListener('click', openGoogle);
 
-  // Må kalles direkte fra klikket; Firefox godtar bare tillatelsesforespørsler
-  // som følger av en brukerhandling.
+  // Must be called directly from the click; Firefox only accepts permission requests
+  // that follow from a user action.
   $('grant').addEventListener('click', async () => {
     await api.permissions.request(HOSTS);
     render();
@@ -163,7 +163,7 @@
     render();
   });
 
-  // Oppdager en ny fangst når Nest-siden lastes på nytt mens vinduet står åpent.
+  // Detects a new capture when the Nest page is reloaded while the window is open.
   api.storage.onChanged.addListener((changes, area) => {
     if (area === 'session' && (changes.issueToken || changes.cookie || changes.apiKey || changes.googleCookie)) render();
   });

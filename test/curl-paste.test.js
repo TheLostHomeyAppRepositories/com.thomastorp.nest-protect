@@ -6,8 +6,8 @@ const assert = require('node:assert');
 const { parseCurl, hasControlChars } = require('../lib/curl-paste');
 const config = require('../lib/protect-config');
 
-// Formen Chrome 152 faktisk gir: `curl --url '…'`, cookien i -b. Verdiene er
-// oppdiktede, men strukturen er nøyaktig den brukeren limte inn.
+// The form Chrome 152 actually gives: `curl --url '…'`, the cookie in -b. The values are
+// made up, but the structure is exactly what the user pasted.
 const BASH = "curl --url 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken"
   + "&response_type=token%20id_token&login_hint=AJDLj6example&client_id=733249279899-x.apps.googleusercontent.com"
   + "&origin=https%3A%2F%2Fhome.nest.com&scope=openid&auto=1&fedcm_enabled=true' \\n"
@@ -15,59 +15,59 @@ const BASH = "curl --url 'https://accounts.google.com/o/oauth2/iframerpc?action=
   + "  -b 'LSOLH=abc; __Secure-3PSID=g.a000example; __Secure-3PAPISID=xy/z; NID=534=abc; __Secure-3PSIDCC=AKEy' \\n"
   + "  -H 'referer: https://accounts.google.com/o/oauth2/iframe'";
 
-// Eldre Chrome: `curl '…'`, adressen rett etter curl.
+// Older Chrome: `curl '…'`, the address right after curl.
 const BASH_OLD = "curl 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken&login_hint=x&client_id=y' "
   + "-H 'cookie: __Secure-3PSID=g.a000example; NID=1'";
 
-// cmd-varianten: doble anførselstegn, ^ som linjeskift og escape.
+// The cmd variant: double quotes, ^ as line break and escape.
 const CMD = 'curl ^"https://accounts.google.com/o/oauth2/iframerpc?action=issueToken^&login_hint=x^&client_id=y^" ^\n'
   + '  -b ^"__Secure-3PSID=g.a000example; NID=1^"';
 
-test('bash: trekker ut token og cookie', () => {
+test('bash: extracts token and cookie', () => {
   const r = parseCurl(BASH);
   assert.ok(r.issueToken.startsWith('https://accounts.google.com/o/oauth2/iframerpc?action=issueToken'));
   assert.ok(r.issueToken.endsWith('fedcm_enabled=true'));
   assert.ok(r.cookie.includes('__Secure-3PSID=g.a000example'));
-  // Ingen deler av cURL-en skal ha lekket inn i verdiene.
+  // No parts of the cURL may have leaked into the values.
   assert.ok(!r.issueToken.includes("'"));
   assert.ok(!r.cookie.includes('-H'));
 });
 
-test('eldre bash uten --url, cookie i header', () => {
+test('older bash without --url, cookie in a header', () => {
   const r = parseCurl(BASH_OLD);
   assert.equal(r.issueToken, 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken&login_hint=x&client_id=y');
   assert.ok(r.cookie.startsWith('__Secure-3PSID=g.a000example'));
 });
 
-test('cmd-varianten med ^-escape', () => {
+test('the cmd variant with ^ escapes', () => {
   const r = parseCurl(CMD);
   assert.equal(r.issueToken, 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken&login_hint=x&client_id=y');
   assert.ok(r.cookie.includes('__Secure-3PSID=g.a000example'));
   assert.ok(!r.cookie.includes('^'));
 });
 
-test('vanlig tekst gir tomme verdier, ikke feil', () => {
-  const r = parseCurl('bare noe rot uten en url');
+test('plain text gives empty values, not an error', () => {
+  const r = parseCurl('just some junk without a url');
   assert.equal(r.issueToken, '');
   assert.equal(r.cookie, '');
   assert.deepEqual(parseCurl(undefined), { issueToken: '', cookie: '', apiKey: '' });
 });
 
-test('kontrolltegn oppdages tegn for tegn', () => {
+test('control characters are detected character by character', () => {
   assert.equal(hasControlChars('a\nb'), true);
-  assert.equal(hasControlChars('ren=verdi; annen=2'), false);
+  assert.equal(hasControlChars('clean=value; other=2'), false);
 });
 
-// Det avgjørende: det tolkeren gir ut skal appens egen validering godta.
-test('resultatet består appens validering', () => {
+// The crucial part: what the parser produces must be accepted by the app's own validation.
+test("the result passes the app's validation", () => {
   const r = parseCurl(BASH);
   assert.deepEqual(config.validate(r), []);
 });
 
-// Firefox legger cookien i en header og skriver cURL med ^-escaping i cmd.
-// Innstillingssiden og reparasjonsvisningen har egne kopier av parseren; de
-// ble tidligere bare testet mot Chromes -b-format og fant ingen cookie her.
-test('Firefox «Kopier som cURL» for Windows gir begge verdiene', () => {
+// Firefox puts the cookie in a header and writes cURL with ^ escaping in cmd.
+// The settings page and the repair view have their own copies of the parser; they
+// used to be tested only against Chrome's -b format and found no cookie here.
+test('Firefox "Copy as cURL" for Windows gives both values', () => {
   const url = 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken&login_hint=AAA&client_id=BBB&auto=1';
   const cookie = 'NID=n1; __Secure-3PSID=g.a000y; LSID=s.NO|s.youtube:g.a000z';
   const esc = (s) => s.replace(/[%&|"]/g, (c) => `^${c}`);
@@ -78,8 +78,8 @@ test('Firefox «Kopier som cURL» for Windows gir begge verdiene', () => {
   assert.equal(parsed.cookie, cookie);
 });
 
-// Fra home.google.com: GetHomeGraph-kallet, kopiert som cURL (Windows) fra
-// Firefox. Formen er som en ekte fangst 13.12.2026, med oppdiktede verdier.
+// From home.google.com: the GetHomeGraph call, copied as cURL (Windows) from
+// Firefox. The shape is like a real capture 13.12.2026, with made-up values.
 const API_KEY = `AIza${'k'.repeat(35)}`;
 const GOOGLE_COOKIE = 'SID=g.a000s; __Secure-3PSID=g.a000p3; SAPISID=sap/x; __Secure-1PAPISID=sap/x; __Secure-3PAPISID=sap/x';
 const GOOGLE_CURL = 'curl.exe ^"https://googlehomefoyer-pa.clients6.google.com/^$rpc/google.internal.home.foyer.v1.StructuresService/GetHomeGraph^" ^\n'
@@ -90,21 +90,21 @@ const GOOGLE_CURL = 'curl.exe ^"https://googlehomefoyer-pa.clients6.google.com/^
   + `  -H ^"Cookie: ${GOOGLE_COOKIE}^" ^\n`
   + '  --data-raw ^"^[null,null^]^"';
 
-test('home.google.com: cookie og API-nøkkel, intet issueToken', () => {
+test('home.google.com: cookie and API key, no issueToken', () => {
   const parsed = parseCurl(GOOGLE_CURL);
   assert.equal(parsed.issueToken, '');
   assert.equal(parsed.cookie, GOOGLE_COOKIE);
   assert.equal(parsed.apiKey, API_KEY);
-  assert.deepEqual(config.validate(parsed), [], 'nok til ren Google Home-modus');
+  assert.deepEqual(config.validate(parsed), [], 'enough for pure Google Home mode');
 });
 
-test('en avkuttet API-nøkkel tas ikke med', () => {
+test('a truncated API key is not included', () => {
   assert.equal(parseCurl(GOOGLE_CURL.replace(API_KEY, API_KEY.slice(0, 20))).apiKey, '');
 });
 
-// Innstillingssiden og reparasjonsvisningen kan ikke importere moduler og har
-// egne kopier av tolkeren. Kopiene hentes ut av HTML-en og kjøres mot de samme
-// innlimingene, så de ikke glir fra referansen.
+// The settings page and the repair view cannot import modules and have
+// their own copies of the parser. The copies are extracted from the HTML and run against the same
+// pasted inputs, so they do not drift from the reference.
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -114,7 +114,7 @@ function pageParser(file) {
   const start = html.indexOf('function stripCaret(');
   const end = html.indexOf('return { issueToken: token', start);
   const close = html.indexOf('}', end);
-  assert.ok(start > 0 && end > start, `fant ikke tolkeren i ${file}`);
+  assert.ok(start > 0 && end > start, `did not find the parser in ${file}`);
   const source = `${html.slice(start, close + 1)}\n}`;
   const context = {};
   vm.runInNewContext(`${source}\nthis.parseCurl = parseCurl;`, context);
@@ -122,11 +122,11 @@ function pageParser(file) {
 }
 
 for (const file of ['settings/index.html', 'drivers/protect/repair/reconnect.html']) {
-  test(`kopien i ${file} gir det samme som referansen`, () => {
+  test(`the copy in ${file} gives the same as the reference`, () => {
     const parse = pageParser(file);
     const firefoxNest = 'curl.exe ^"https://accounts.google.com/o/oauth2/iframerpc?action=issueToken^&login_hint=A^&client_id=B^" ^\n'
       + '  -H ^"Cookie: NID=n1; __Secure-3PSID=g.a000y^"';
-    for (const input of [BASH, GOOGLE_CURL, firefoxNest, 'bare tekst']) {
+    for (const input of [BASH, GOOGLE_CURL, firefoxNest, 'just text']) {
       assert.deepEqual({ ...parse(input) }, parseCurl(input));
     }
   });

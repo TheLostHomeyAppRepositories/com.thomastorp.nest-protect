@@ -8,17 +8,17 @@ const { formatWhen } = require('../../lib/locale');
 class ProtectDevice extends Homey.Device {
   async onInit() {
     this._id = String(this.getData().id);
-    // Bevisst ukjent, ikke «alt rolig». Startet appen mens et varsel allerede
-    // pågikk, ville alt-usant fått den første avlesningen til å se ut som en
-    // ny overgang og utløst kortet uten at noe hadde skjedd.
+    // Deliberately unknown, not "all quiet". If the app started while a warning was
+    // already in progress, all-false would make the first reading look like a new
+    // transition and fire the card although nothing had happened.
     this._warnings = null;
 
-    // Appen holder én forbindelse for alle enhetene. Vi lytter i stedet for å
-    // hente selv.
-    // Oppdateringene settes i kø. Kommer to påfølgende svar fra Nest tett nok,
-    // ville to _apply-kjøringer overlappet — og siden varselsporingen leser og
-    // skriver samme felt, kunne den ene låst seg til en foreldet verdi og
-    // stilnet neste ekte varsel.
+    // The app holds one connection for all the devices. We listen instead of fetching
+    // ourselves.
+    // The updates are queued. If two consecutive responses from Nest arrive close
+    // enough together, two _apply runs would overlap, and since the warning tracking
+    // reads and writes the same field, one could lock itself to a stale value and
+    // silence the next real warning.
     this._chain = Promise.resolve();
     this._onStates = (states) => {
       this._chain = this._chain
@@ -32,9 +32,9 @@ class ProtectDevice extends Homey.Device {
           .catch((error) => this.error('Could not mark the device unavailable', error));
         return;
       }
-      // Tilkoblet igjen betyr ikke at akkurat denne varsleren er tilbake. Er
-      // den fjernet fra Nest-kontoen, skal den forbli utilgjengelig i stedet
-      // for å blinke tilgjengelig til neste avlesning oppdager det på nytt.
+      // Connected again does not mean this particular alarm is back. If it has been
+      // removed from the Nest account, it should stay unavailable instead of blinking
+      // available until the next reading discovers that again.
       if (this.homey.app.states().has(this._id)) {
         this.setAvailable()
           .catch((error) => this.error('Could not mark the device available', error));
@@ -44,10 +44,9 @@ class ProtectDevice extends Homey.Device {
     this.homey.app.protect.on('states', this._onStates);
     this.homey.app.protect.on('connection', this._onConnection);
 
-    // Appen kan ha hentet data — eller mistet forbindelsen — før enheten rakk
-    // å starte. Uten dette går enheten glipp av en overgang som allerede har
-    // skjedd, og blir stående tilgjengelig med gamle verdier mens appen i
-    // virkeligheten ikke har kontakt.
+    // The app may have fetched data, or lost the connection, before the device got to
+    // start. Without this the device misses a transition that has already happened,
+    // and stays available with old values while the app in reality has no contact.
     const known = this.homey.app.states();
     if (known.size > 0) this._onStates(known);
     else if (this.homey.app.devicesOnline() === false) this._onConnection(false);
@@ -64,8 +63,8 @@ class ProtectDevice extends Homey.Device {
     const entry = states.get(this._id);
 
     if (!entry) {
-      // Varsleren er borte fra kontoen. Enheten gjøres utilgjengelig, ikke
-      // slettet: å fjerne den ville tatt med seg flowene den er brukt i.
+      // The alarm is gone from the account. The device is made unavailable, not deleted:
+      // removing it would take the flows it is used in with it.
       await this.setUnavailable(this.homey.__('error.deviceGone'));
       return;
     }
@@ -73,24 +72,24 @@ class ProtectDevice extends Homey.Device {
     await this.setAvailable();
 
     const { state } = entry;
-    // Fra Google Home vet vi for lite til å legge til eller fjerne
-    // capabilities. Et feiltolket felt der skulle ikke kunne ta Hjemme-flisen
-    // og historikken dens med seg.
+    // From Google Home we know too little to add or remove capabilities. A
+    // misinterpreted field there must not be able to take the Home tile and its
+    // history with it.
     if (state.source !== 'foyer') await this._migrate(state);
 
     const caps = toCapabilities(state);
 
     for (const [capability, value] of Object.entries(caps)) {
       if (!this.hasCapability(capability)) continue;
-      // Homey stempler bare når verdien faktisk endrer seg, så det koster
-      // ingenting å skrive samme verdi om igjen.
+      // Homey only stamps when the value actually changes, so it costs nothing to write
+      // the same value again.
       await this.setCapabilityValue(capability, value)
         .catch((error) => this.error(`Could not set ${capability}`, error));
     }
 
-    // Hjemme/Borte er hus-nivå (structure.away), ikke et topaz-felt — derfor
-    // leses det her fra appen, ikke fra caps. Bare nettdrevne varslere har
-    // flisen (Nest bruker bare dem til Home/Away-deteksjon). null = ennå ukjent.
+    // Home/Away is house level (structure.away), not a topaz field, so it is read here
+    // from the app, not from caps. Only mains-powered alarms have the tile (Nest only
+    // uses them for Home/Away detection). null = not yet known.
     if (state.wired && this.hasCapability('presence')) {
       const home = this.homey.app.isHome();
       if (home !== null) {
@@ -106,11 +105,11 @@ class ProtectDevice extends Homey.Device {
     await this._applyEnergy(state);
   }
 
-  // Flow-kort for tilstedeværelse: fyrer bare på overgangen, og bare når vi
-  // faktisk har et nytt boolsk svar. null før (enheten hadde ikke flisen ennå,
-  // eller ingen tidligere avlesning) teller ikke som en overgang, og en
-  // uendret verdi fyrer ikke. Device-trigger-kortene matcher selv hvilken
-  // varsler det gjelder, så her sendes bare enheten med.
+  // Flow cards for presence: fire only on the transition, and only when we actually
+  // have a new boolean answer. null before (the device did not have the tile yet, or
+  // no earlier reading) does not count as a transition, and an unchanged value does
+  // not fire. The device trigger cards match which alarm it concerns by themselves,
+  // so only the device is passed here.
   _firePresence(before, after) {
     if (typeof after !== 'boolean' || before === after || before === null) return;
     const card = after ? 'presence_detected' : 'presence_cleared';
@@ -118,9 +117,9 @@ class ProtectDevice extends Homey.Device {
       .catch((error) => this.error(`Could not fire ${card}`, error));
   }
 
-  // Manifestet må oppgi batterier fordi alarm_battery brukes, og der står den
-  // batteridrevne modellen med sine seks AA. De nettdrevne har bare tre, som
-  // reserve — så de rettes opp her i stedet for å påstå dobbelt forbruk.
+  // The manifest has to state batteries because alarm_battery is used, and there it
+  // says the battery model with its six AA. The mains-powered ones have only three,
+  // as backup, so they are corrected here instead of claiming double consumption.
   async _applyEnergy(state) {
     if (state.wired === null || state.wired === undefined) return;
     const batteries = state.wired ? ['AA', 'AA', 'AA'] : ['AA', 'AA', 'AA', 'AA', 'AA', 'AA'];
@@ -131,9 +130,9 @@ class ProtectDevice extends Homey.Device {
       .catch((error) => this.error('Could not set the energy profile', error));
   }
 
-  // Enheter paret før en capability fantes får den lagt til her, i stedet for
-  // at du må fjerne og pare dem på nytt — det ville tatt med seg flowene de
-  // er brukt i.
+  // Devices paired before a capability existed get it added here, instead of you
+  // having to remove and pair them again: that would take the flows they are used in
+  // with it.
   async _migrate(state) {
     const desired = capabilitiesFor(state);
 
@@ -144,11 +143,11 @@ class ProtectDevice extends Homey.Device {
         .catch((error) => this.error(`Could not add ${capability}`, error));
     }
 
-    // Fjern capabilities som ikke lenger hører hjemme. Konkret: alarm_motion,
-    // som er erstattet av presence. Uten dette ville den gamle, misvisende
-    // «Bevegelsesalarm»-flisen blitt stående på enheter paret før byttet — og
-    // den sto død, fordi auto_away var fastlåst. capabilitiesFor gir hele det
-    // ønskede settet, så alt utenfor det er trygt å fjerne.
+    // Remove capabilities that no longer belong. Specifically: alarm_motion, which has
+    // been replaced by presence. Without this the old, misleading "Motion alarm" tile
+    // would stay on devices paired before the change, and it was dead, because
+    // auto_away was stuck. capabilitiesFor gives the whole desired set, so everything
+    // outside it is safe to remove.
     for (const capability of this.getCapabilities()) {
       if (desired.includes(capability)) continue;
       await this.removeCapability(capability)
@@ -157,12 +156,12 @@ class ProtectDevice extends Homey.Device {
     }
   }
 
-  // Varselnivået («heads up») har ingen capability, fordi Homey ikke skiller
-  // det fra full alarm. Vi utløser flow-kortet på overgangen i stedet.
+  // The warning level ("heads up") has no capability, because Homey does not
+  // distinguish it from full alarm. We fire the flow card on the transition instead.
   async _applyWarnings(state) {
     const current = warnings(state);
 
-    // Første avlesning etter oppstart er et utgangspunkt, ikke en hendelse.
+    // The first reading after startup is a starting point, not an event.
     if (this._warnings === null) {
       this._warnings = current;
       return;
@@ -172,25 +171,25 @@ class ProtectDevice extends Homey.Device {
       const before = this._warnings[hazard];
       const now = current[hazard];
 
-      // Bare en ekte overgang fra kjent rolig til varsel teller. Er noen av
-      // dem ukjent, vet vi ikke om noe endret seg, og da varsler vi ikke.
+      // Only a real transition from known quiet to warning counts. If either of them is
+      // unknown, we do not know whether anything changed, and then we do not notify.
       if (now === true && before === false) {
         await this.homey.app.triggerWarning(this, hazard);
       }
 
-      // Ukjent nå betyr at vi beholder det vi visste sist, slik at et hull i
-      // dataene ikke i seg selv blir en overgang neste runde.
+      // Unknown now means we keep what we knew last, so a hole in the data does not in
+      // itself become a transition next round.
       if (now !== null) this._warnings[hazard] = now;
     }
   }
 
-  // Opplysninger som hører hjemme i enhetsinnstillingene, ikke som
-  // capabilities: de endres nesten aldri og skal ikke lage grafer.
+  // Information that belongs in the device settings, not as capabilities: it almost
+  // never changes and should not produce graphs.
   async _applyInfo(state) {
-    // Samme fem sjekker som Nest-appen viser under «Last checked», så de to
-    // kan sammenlignes direkte når noe ser rart ut.
-    // Tre utfall, ikke to. En sjekk Nest ikke har sagt noe om skal stå som
-    // ukjent, ikke som bestått og ikke som feilet.
+    // The same five checks the Nest app shows under "Last checked", so the two can be
+    // compared directly when something looks odd.
+    // Three outcomes, not two. A check Nest has said nothing about should show as
+    // unknown, not as passed and not as failed.
     const mark = (ok) => {
       if (ok === true) return `✓ ${this.homey.__('settings.ok')}`;
       if (ok === false) return `✗ ${this.homey.__('settings.failed')}`;
@@ -198,8 +197,8 @@ class ProtectDevice extends Homey.Device {
     };
     const checks = state.checks || {};
 
-    // Lokal tid, ikke ISO. Denne leses av et menneske som vil vite om det var
-    // nylig, ikke av en maskin.
+    // Local time, not ISO. This is read by a person who wants to know whether it was
+    // recent, not by a machine.
     const when = (iso) => formatWhen(iso, this.homey.i18n.getLanguage(), this.homey.clock.getTimezone());
 
     const wanted = {
@@ -218,9 +217,9 @@ class ProtectDevice extends Homey.Device {
       checkWifi: mark(checks.wifi),
     };
 
-    // Google Home vet ikke serienummer, modell, testene eller når Nest sist
-    // skrev noe. Der oppdateres bare det den faktisk oppgir, så resten av
-    // opplysningene fra home.nest.com blir stående i stedet for å bli «—».
+    // Google Home does not know the serial number, model, tests or when Nest last
+    // wrote something. There only what it actually reports is updated, so the rest of
+    // the information from home.nest.com stays instead of becoming "—".
     const fromFoyer = ['software', 'replaceBy', 'checkBattery', 'power'];
     const changed = Object.entries(wanted)
       .filter(([key]) => state.source !== 'foyer' || fromFoyer.includes(key))

@@ -5,17 +5,17 @@ const assert = require('node:assert');
 
 const { NestClient } = require('../lib/nest-client');
 
-// Et svar med status 200 og en kropp vi ikke kan lese må ikke bli til
-// «ingenting endret seg». Gjør det det, melder appen seg frisk mens den viser
-// gamle faredata — en feilside fra en proxy ville sett ut som et rolig hus.
+// A response with status 200 and a body we cannot read must not become
+// "nothing changed". If it does, the app reports itself healthy while showing
+// old hazard data: an error page from a proxy would look like a quiet house.
 
-const COOKIE = '__Secure-3PSID=hemmelig-verdi-som-ikke-skal-lekke; NID=511=abc';
+const COOKIE = '__Secure-3PSID=secret-value-that-must-not-leak; NID=511=abc';
 
 function clientWithSession() {
   const client = new NestClient({ issueToken: 'https://example.invalid', cookie: COOKIE });
-  // Hopper over innloggingen: vi tester svarhåndteringen, ikke auth.
+  // Skips the sign-in: we are testing the response handling, not auth.
   client._session = {
-    jwt: 'jwt-som-ikke-skal-lekke',
+    jwt: 'jwt-that-must-not-leak',
     userId: '1',
     transportUrl: 'https://transport.invalid',
     expiresAt: Date.now() + 3600 * 1000,
@@ -40,7 +40,7 @@ function jsonResponse(body, { ok = true, status = 200 } = {}) {
   };
 }
 
-test('ugyldig JSON med status 200 blir en feil, ikke «ingen endringer»', async () => {
+test('invalid JSON with status 200 becomes an error, not "no changes"', async () => {
   const restore = stubFetch(jsonResponse(() => {
     throw new SyntaxError('Unexpected token < in JSON at position 0');
   }));
@@ -59,23 +59,23 @@ test('ugyldig JSON med status 200 blir en feil, ikke «ingen endringer»', async
   }
 });
 
-test('en HTML-feilside blir en feil, og kroppen lekker ikke ut i meldingen', async () => {
+test('an HTML error page becomes an error, and the body does not leak into the message', async () => {
   const html = '<html><body>502 Bad Gateway — upstream said __Secure-3PSID=leaked</body></html>';
   const restore = stubFetch(jsonResponse(() => { throw new SyntaxError(`Unexpected token < ... ${html}`); }));
 
   try {
     await clientWithSession().subscribe([]);
-    assert.fail('skulle ha kastet');
+    assert.fail('should have thrown');
   } catch (error) {
-    assert.ok(!error.message.includes('__Secure-3PSID'), 'ingen cookie i feilmeldingen');
-    assert.ok(!error.message.includes('502 Bad Gateway'), 'ingen svarkropp i feilmeldingen');
-    assert.ok(!error.message.includes('jwt-som-ikke-skal-lekke'), 'ingen JWT i feilmeldingen');
+    assert.ok(!error.message.includes('__Secure-3PSID'), 'no cookie in the error message');
+    assert.ok(!error.message.includes('502 Bad Gateway'), 'no response body in the error message');
+    assert.ok(!error.message.includes('jwt-that-must-not-leak'), 'no JWT in the error message');
   } finally {
     restore();
   }
 });
 
-test('et svar som ikke er et objekt blir en feil', async () => {
+test('a response that is not an object becomes an error', async () => {
   for (const body of [null, 'ok', 42]) {
     const restore = stubFetch(jsonResponse(body));
     try {
@@ -86,7 +86,7 @@ test('et svar som ikke er et objekt blir en feil', async () => {
   }
 });
 
-test('gyldig svar uten endringer gir tom liste og ingen feil', async () => {
+test('a valid response without changes gives an empty list and no error', async () => {
   const restore = stubFetch(jsonResponse({ objects: [] }));
   try {
     const result = await clientWithSession().subscribe([]);
@@ -97,7 +97,7 @@ test('gyldig svar uten endringer gir tom liste og ingen feil', async () => {
   }
 });
 
-test('gyldig svar med endringer leverer bøttene', async () => {
+test('a valid response with changes delivers the buckets', async () => {
   const bucket = { object_key: 'topaz.A', object_revision: 2, object_timestamp: 3, value: {} };
   const restore = stubFetch(jsonResponse({ objects: [bucket] }));
   try {
@@ -109,7 +109,7 @@ test('gyldig svar med endringer leverer bøttene', async () => {
   }
 });
 
-test('objects som ikke er en liste behandles som ingen endringer', async () => {
+test('objects that is not a list is treated as no changes', async () => {
   const restore = stubFetch(jsonResponse({ objects: 'nope' }));
   try {
     const result = await clientWithSession().subscribe([]);
@@ -119,7 +119,7 @@ test('objects som ikke er en liste behandles som ingen endringer', async () => {
   }
 });
 
-test('401 under lytting ber om ny innlogging i stedet for å feile', async () => {
+test('401 while listening asks for a new sign-in instead of failing', async () => {
   const restore = stubFetch(jsonResponse({}, { ok: false, status: 401 }));
   try {
     const result = await clientWithSession().subscribe([]);
@@ -130,15 +130,15 @@ test('401 under lytting ber om ny innlogging i stedet for å feile', async () =>
   }
 });
 
-test('en HTTP-feil nevner status, men ikke legitimasjon', async () => {
+test('an HTTP error mentions the status but no credentials', async () => {
   const restore = stubFetch(jsonResponse({}, { ok: false, status: 502 }));
   try {
     await clientWithSession().subscribe([]);
-    assert.fail('skulle ha kastet');
+    assert.fail('should have thrown');
   } catch (error) {
     assert.match(error.message, /502/);
     assert.ok(!error.message.includes('__Secure-3PSID'));
-    assert.ok(!error.message.includes('jwt-som-ikke-skal-lekke'));
+    assert.ok(!error.message.includes('jwt-that-must-not-leak'));
   } finally {
     restore();
   }

@@ -5,9 +5,9 @@ const assert = require('node:assert');
 
 const { fetchAccessToken } = require('../lib/nest-auth');
 
-// Google har oppgitt levetid feil før. En negativ eller uleselig verdi ville
-// gjort tokenet "utløpt" med en gang, og appen ville autentisert på nytt ved
-// hvert eneste kall — en innloggingsløkke mot Google.
+// Google has reported wrong lifetimes before. A negative or unreadable value would
+// make the token "expired" at once, and the app would re-authenticate on
+// every single call: a sign-in loop against Google.
 
 const ISSUE_TOKEN = 'https://accounts.google.com/o/oauth2/iframerpc'
   + '?action=issueToken&login_hint=x&client_id=y';
@@ -26,7 +26,7 @@ function stubFetch(body) {
 
 const HOUR = 3600 * 1000;
 
-test('manglende expires_in gir én times levetid', async () => {
+test('a missing expires_in gives a one hour lifetime', async () => {
   const restore = stubFetch({ access_token: 't' });
   try {
     const { expiresAt } = await fetchAccessToken(ISSUE_TOKEN, COOKIE);
@@ -34,7 +34,7 @@ test('manglende expires_in gir én times levetid', async () => {
   } finally { restore(); }
 });
 
-test('negativ, null og uleselig expires_in faller tilbake til én time', async () => {
+test('negative, null and unreadable expires_in fall back to one hour', async () => {
   for (const value of [-1, 0, 'abc', null, undefined, NaN, {}]) {
     const restore = stubFetch({ access_token: 't', expires_in: value });
     try {
@@ -44,7 +44,7 @@ test('negativ, null og uleselig expires_in faller tilbake til én time', async (
   }
 });
 
-test('absurd stor expires_in klemmes til et døgn', async () => {
+test('an absurdly large expires_in is clamped to one day', async () => {
   const restore = stubFetch({ access_token: 't', expires_in: 99999999 });
   try {
     const { expiresAt } = await fetchAccessToken(ISSUE_TOKEN, COOKIE);
@@ -52,7 +52,7 @@ test('absurd stor expires_in klemmes til et døgn', async () => {
   } finally { restore(); }
 });
 
-test('en vanlig expires_in brukes som den er', async () => {
+test('an ordinary expires_in is used as it is', async () => {
   const restore = stubFetch({ access_token: 't', expires_in: 1800 });
   try {
     const { expiresAt } = await fetchAccessToken(ISSUE_TOKEN, COOKIE);

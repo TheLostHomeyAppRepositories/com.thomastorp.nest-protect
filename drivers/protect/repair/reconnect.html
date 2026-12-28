@@ -1,14 +1,14 @@
 <!--
-  Reparasjonsvisning: ny innlogging mot Nest.
+  Repair view: a new sign-in to Nest.
 
-  Åpnes fra enhetens meny: Reparer. Homey viser valget så lenge driveren har
-  en repair-visning, også når enheten er tilgjengelig. Det er der brukeren
-  leter når varslerne slutter å oppdatere, ikke i appinnstillingene.
+  Opened from the device menu: Repair. Homey shows the option as long as the
+  driver has a repair view, also when the device is available. That is where the
+  user looks when the alarms stop updating, not in the app settings.
 
-  Legitimasjonen er app-global, så dette gjenoppretter alle varslerne samtidig.
-  Det står i teksten, slik at ingen tror de må reparere sju ganger.
+  The credentials are app-global, so this restores all the alarms at once. The
+  text says so, so nobody thinks they have to repair seven times.
 
-  Homey injiserer homey.js selv — ikke legg den inn her.
+  Homey injects homey.js itself: do not add it here.
 -->
 <style>
   .np { padding: 0 16px; line-height: 1.5; overflow-x: hidden; }
@@ -108,8 +108,8 @@
 </div>
 
 <script type="text/javascript">
-// Egen funksjon: alle visninger i en sesjon deler ett globalt skop, og to som
-// deklarerer samme navn med const dreper hele skriptet.
+// A function of its own: all views in a session share one global scope, and two
+// that declare the same name with const kill the whole script.
 (function () {
   var resultEl = document.getElementById('result');
 
@@ -125,7 +125,7 @@
     return false;
   };
 
-  try { Homey.setTitle(t('repairTitle')); } catch (error) { /* pynt */ }
+  try { Homey.setTitle(t('repairTitle')); } catch (error) { /* cosmetic */ }
 
   var issueTokenEl = document.getElementById('issueToken');
   var cookieEl = document.getElementById('cookie');
@@ -135,7 +135,7 @@
 
   document.getElementById('intro').textContent = t('repairIntro');
   document.getElementById('scope').textContent = t('repairScope');
-  // Tekstene har samme id som nøkkelen i pair-seksjonen.
+  // The texts have the same id as the key in the pair section.
   var textIds = ['addonTitle', 'addonStep1', 'addonStep2', 'addonStep3', 'addonStep4',
     'troubleTitle', 'trouble1', 'trouble2', 'manualTitle', 'curlLabel', 'manualNote',
     'chromeTitle', 'chromeText', 'chromeWarn', 'step1', 'step2', 'step3', 'step4', 'step5',
@@ -143,8 +143,8 @@
   for (var i = 0; i < textIds.length; i++) {
     document.getElementById(textIds[i]).textContent = t(textIds[i]);
   }
-  // Firefox, ikke Chrome: Chrome på Windows binder Google-økten til maskinens
-  // TPM, og verdier kopiert derfra dør etter rundt to og en halv time.
+  // Firefox, not Chrome: Chrome on Windows binds the Google session to the machine's
+  // TPM, and values copied from there die after about two and a half hours.
   var addonLink = document.getElementById('addonLink');
   addonLink.textContent = t('addonLink');
   addonLink.href = 'https://addons.mozilla.org/firefox/addon/nest-protect-for-homey/';
@@ -157,7 +157,7 @@
   testBtn.textContent = t('test');
   saveBtn.textContent = t('save');
 
-  // Bare Chrome setter fedcm_enabled=true i issueToken-adressen.
+  // Only Chrome sets fedcm_enabled=true in the issueToken address.
   var chromeWarnEl = document.getElementById('chromeWarn');
   function checkBrowser() {
     var fromChrome = issueTokenEl.value.indexOf('fedcm_enabled=true') >= 0;
@@ -165,9 +165,9 @@
   }
   issueTokenEl.addEventListener('input', checkBrowser);
 
-  // Begge feltene fylles ut. Et tomt cookie-felt så ut som om legitimasjonen
-  // var borte, og gjorde et trykk på Lagre til en feilmelding i stedet for en
-  // reparasjon. Marker alt i feltet og lim over med den nye verdien.
+  // Both fields are filled in. An empty cookie field looked as if the credentials
+  // were gone, and turned a press on Save into an error message instead of a repair.
+  // Select everything in the field and paste the new value over it.
   cookieEl.placeholder = t('cookiePlaceholder');
   Homey.emit('getCredentials', null, function (error, value) {
     if (error || !value) return;
@@ -190,8 +190,8 @@
     };
   }
 
-  // Lim inn «Kopier som cURL» fra utviklerverktøyene, så fylles feltene ut. Samme
-  // tolkning som lib/curl-paste.js; visningen kan ikke importere moduler.
+  // Paste "Copy as cURL" from the developer tools and the fields are filled in. The
+  // same parsing as lib/curl-paste.js; the view cannot import modules.
   function stripCaret(text) {
     var s = String(text || '');
     s = s.split('^\r\n').join(' ').split('^\n').join(' ');
@@ -229,7 +229,7 @@
       var at = s.indexOf(marks[m]);
       if (at >= 0) { var v = quotedAfter(s, at + marks[m].length); if (v) { cookie = v.trim(); break; } }
     }
-    // Firefox legger cookien i en header, -H "Cookie: …", ikke i -b.
+    // Firefox puts the cookie in a header, -H "Cookie: …", not in -b.
     if (!cookie) {
       var lower = s.toLowerCase(), c = lower.indexOf('cookie:');
       while (c >= 0) {
@@ -241,7 +241,7 @@
         c = lower.indexOf('cookie:', c + 7);
       }
     }
-    // Fra home.google.com: API-nøkkelen står i en egen header.
+    // From home.google.com: the API key is in a header of its own.
     var apiKey = '', k = s.toLowerCase().indexOf('x-goog-api-key:');
     if (k >= 0) {
       var found = s.slice(k + 15).trim().match(/^AIza[0-9A-Za-z_-]{35}/);
@@ -281,8 +281,8 @@
       busy(false);
       if (error) { show(error.message || String(error), 'bad'); return; }
       show(t('saved'), 'ok');
-      // Enheten er allerede lagt til; vi avslutter bare sesjonen. Appen kobler
-      // til på nytt av seg selv når innstillingene endres.
+      // The device is already added; we just end the session. The app reconnects by
+      // itself when the settings change.
       setTimeout(function () { Homey.done(); }, 1200);
     });
   });

@@ -10,9 +10,9 @@
   ol { margin: 0 0 10px; padding-left: 18px; }
   button { font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid #c8c8c8; background: #fff; cursor: pointer; }
   button.primary { background: #00afd8; border-color: #00afd8; color: #fff; }
-  /* .row setter display: flex, og det slår hidden-attributtet. Uten denne
-     regelen ble raden for issue token stående synlig med en død Kopier-knapp
-     når fangsten bare kom fra home.google.com. */
+  /* .row sets display: flex, and that overrides the hidden attribute. Without
+     this rule the issue token row stayed visible with a dead Copy button when
+     the capture came only from home.google.com. */
   [hidden] { display: none !important; }
   .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 8px 0; }
   .label { font-weight: 600; }

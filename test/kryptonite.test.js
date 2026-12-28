@@ -9,8 +9,8 @@ const {
   STALE_AFTER_MS, isSensorBucket, parseKryptonite, isStale, ageMinutes,
 } = require('../lib/kryptonite');
 
-// Feltnavnene er de ha-nest-protect leser. Ingen av oss har en slik sensor, så
-// dette er det nærmeste vi kommer en ekte bøtte før testbrukeren melder seg.
+// The field names are the ones ha-nest-protect reads. None of us has such a sensor, so
+// this is the closest we get to a real bucket until the test user reports back.
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 const sensorBucket = (value = {}, key = 'kryptonite.18B430ABCDEF') => ({
   object_key: key,
@@ -28,9 +28,9 @@ const sensorBucket = (value = {}, key = 'kryptonite.18B430ABCDEF') => ({
   },
 });
 
-// ---- parseren ----
+// ---- the parser ----
 
-test('leser temperatur, batteri og siste rapport', () => {
+test('reads temperature, battery and last report', () => {
   const state = parseKryptonite(sensorBucket());
   assert.equal(state.id, '22AA01AC1234ABCD');
   assert.equal(state.temperature, 21.46);
@@ -39,12 +39,12 @@ test('leser temperatur, batteri og siste rapport', () => {
   assert.equal(state.name, 'Soverom');
 });
 
-test('uten serienummer brukes objektnøkkelen som id', () => {
+test('without a serial number the object key is used as id', () => {
   const state = parseKryptonite(sensorBucket({ serial_number: undefined }));
   assert.equal(state.id, '18B430ABCDEF');
 });
 
-test('manglende felt blir ukjent, ikke null grader', () => {
+test('missing fields become unknown, not zero degrees', () => {
   const state = parseKryptonite(sensorBucket({
     current_temperature: undefined, battery_level: null, last_updated_at: '',
   }));
@@ -53,18 +53,18 @@ test('manglende felt blir ukjent, ikke null grader', () => {
   assert.equal(state.lastUpdatedAt, null);
 });
 
-test('batteriet klemmes inn i 0–100', () => {
+test('the battery is clamped to 0–100', () => {
   assert.equal(parseKryptonite(sensorBucket({ battery_level: 140 })).battery, 100);
   assert.equal(parseKryptonite(sensorBucket({ battery_level: -3 })).battery, 0);
 });
 
-test('bare kryptonite-bøtter regnes som sensorer', () => {
+test('only kryptonite buckets count as sensors', () => {
   assert.equal(isSensorBucket(sensorBucket()), true);
   assert.equal(isSensorBucket({ object_key: 'topaz.123' }), false);
   assert.equal(isSensorBucket({}), false);
 });
 
-test('en fersk måling er ikke gammel, en eldre enn grensen er det', () => {
+test('a fresh reading is not stale, one older than the limit is', () => {
   const fresh = parseKryptonite(sensorBucket());
   assert.equal(isStale(fresh, NOW), false);
   assert.equal(ageMinutes(fresh, NOW), 5);
@@ -73,12 +73,12 @@ test('en fersk måling er ikke gammel, en eldre enn grensen er det', () => {
   assert.equal(isStale(old, NOW), true);
 });
 
-test('ukjent rapporttid gjør ikke sensoren gammel', () => {
+test('an unknown report time does not make the sensor stale', () => {
   const state = parseKryptonite(sensorBucket({ last_updated_at: undefined }));
   assert.equal(isStale(state, NOW), null);
 });
 
-// ---- appen: sensorene holdes unna varslerne ----
+// ---- the app: the sensors are kept apart from the detectors ----
 
 const originalLoad = Module._load;
 Module._load = function load(request, ...rest) {
@@ -109,7 +109,7 @@ function makeApp() {
   return app;
 }
 
-test('en sensorendring publiserer sensorer, ikke varslere', async () => {
+test('a sensor change publishes sensors, not detectors', async () => {
   const app = makeApp();
   const events = [];
   app.protect.on('states', () => events.push('states'));
@@ -123,10 +123,10 @@ test('en sensorendring publiserer sensorer, ikke varslere', async () => {
   assert.deepEqual(events, [['sensors', 1]]);
   const [entry] = app.sensors().values();
   assert.equal(entry.label, 'Bedroom (Soverom)');
-  assert.equal(app.states().size, 0, 'sensoren skal aldri havne blant varslerne');
+  assert.equal(app.states().size, 0, 'the sensor must never end up among the detectors');
 });
 
-test('sensorbøttene er med i det subscriben lytter på', async () => {
+test('the sensor buckets are part of what the subscribe listens to', async () => {
   const app = makeApp();
   app._sensorBuckets = [sensorBucket()];
   let watched = null;
@@ -136,7 +136,7 @@ test('sensorbøttene er med i det subscriben lytter på', async () => {
   assert.deepEqual(watched.map((o) => o.object_key), ['kryptonite.18B430ABCDEF']);
 });
 
-test('en delvis sensoroppdatering beholder feltene den ikke sendte', async () => {
+test('a partial sensor update keeps the fields it did not send', async () => {
   const app = makeApp();
   app._sensorBuckets = [sensorBucket()];
   await app._listen({
@@ -149,7 +149,7 @@ test('en delvis sensoroppdatering beholder feltene den ikke sendte', async () =>
   assert.equal(entry.state.battery, 87);
 });
 
-// ---- enheten ----
+// ---- the device ----
 
 function makeDevice(app, id = '22AA01AC1234ABCD') {
   const device = new SensorDevice();
@@ -190,7 +190,7 @@ function sensorMap(bucket) {
   return new Map([[state.id, { state, label: 'Bedroom' }]]);
 }
 
-test('enheten skriver temperatur og batteri fra en fersk måling', async () => {
+test('the device writes temperature and battery from a fresh reading', async () => {
   const app = makeApp();
   app.devicesOnline = () => true;
   const fresh = sensorBucket({ last_updated_at: Date.now() / 1000 });
@@ -206,7 +206,7 @@ test('enheten skriver temperatur og batteri fra en fersk måling', async () => {
   assert.equal(device.settings.serial, '22AA01AC1234ABCD');
 });
 
-test('en gammel måling gjør enheten utilgjengelig', async () => {
+test('a stale reading makes the device unavailable', async () => {
   const app = makeApp();
   app.devicesOnline = () => true;
   const old = sensorBucket({ last_updated_at: (Date.now() - STALE_AFTER_MS - 60000) / 1000 });
@@ -220,7 +220,7 @@ test('en gammel måling gjør enheten utilgjengelig', async () => {
   assert.equal(device.unavailableReason, 'error.sensorStale');
 });
 
-test('en sensor som forsvinner fra kontoen blir utilgjengelig', async () => {
+test('a sensor that disappears from the account becomes unavailable', async () => {
   const app = makeApp();
   app.devicesOnline = () => true;
   const device = makeDevice(app);
@@ -232,7 +232,7 @@ test('en sensor som forsvinner fra kontoen blir utilgjengelig', async () => {
   assert.equal(device.unavailableReason, 'error.deviceGone');
 });
 
-test('mistet forbindelse og tilbake gjør enheten tilgjengelig igjen', async () => {
+test('lost connection and back makes the device available again', async () => {
   const app = makeApp();
   app.devicesOnline = () => true;
   app._sensorStates = sensorMap(sensorBucket({ last_updated_at: Date.now() / 1000 }));
@@ -248,7 +248,7 @@ test('mistet forbindelse og tilbake gjør enheten tilgjengelig igjen', async () 
   assert.equal(device.available, true);
 });
 
-// ---- flow-kortene ----
+// ---- the flow cards ----
 
 const freshMap = () => sensorMap(sensorBucket({ last_updated_at: Date.now() / 1000 }));
 const staleMap = () => sensorMap(sensorBucket({ last_updated_at: (Date.now() - STALE_AFTER_MS - 60000) / 1000 }));
@@ -262,11 +262,11 @@ async function onlineDevice(app, initial) {
   return device;
 }
 
-test('en sensor som dør mens appen kjører, fyrer «sluttet å rapportere» én gang', async () => {
+test('a sensor that dies while the app is running fires "stopped reporting" once', async () => {
   const app = makeApp();
   const device = await onlineDevice(app, freshMap());
 
-  // Samme måling, men nå eldre enn grensen: slik ser en død sensor ut.
+  // The same reading, but now older than the limit: this is what a dead sensor looks like.
   device._state = staleMap().values().next().value.state;
   device.tick();
   await device._chain;
@@ -277,7 +277,7 @@ test('en sensor som dør mens appen kjører, fyrer «sluttet å rapportere» én
   assert.equal(device.isReporting(), false);
 });
 
-test('en ny måling etter stillhet fyrer «rapporterer igjen»', async () => {
+test('a new reading after silence fires "reporting again"', async () => {
   const app = makeApp();
   const device = await onlineDevice(app, freshMap());
   device._state = staleMap().values().next().value.state;
@@ -291,7 +291,7 @@ test('en ny måling etter stillhet fyrer «rapporterer igjen»', async () => {
   assert.equal(device.available, true);
 });
 
-test('en sensor som alt var død ved oppstart, fyrer ingenting', async () => {
+test('a sensor that was already dead at startup fires nothing', async () => {
   const app = makeApp();
   const device = await onlineDevice(app, staleMap());
   device.tick();
@@ -301,14 +301,14 @@ test('en sensor som alt var død ved oppstart, fyrer ingenting', async () => {
   assert.equal(device.available, false);
 });
 
-test('et langt brudd mot Nest fyrer ingen kort for en sensor som aldri sluttet', async () => {
+test('a long outage towards Nest fires no card for a sensor that never stopped', async () => {
   const app = makeApp();
   const device = await onlineDevice(app, freshMap());
 
   app.protect.emit('connection', false);
   await device._chain;
-  // Etter bruddet er den lagrede målingen gammel fordi vi ikke har hørt fra
-  // Nest, ikke fordi sensoren er død.
+  // After the outage the stored reading is old because we have not heard from
+  // Nest, not because the sensor is dead.
   device._state = staleMap().values().next().value.state;
   app.protect.emit('connection', true);
   await device._chain;
@@ -319,7 +319,7 @@ test('et langt brudd mot Nest fyrer ingen kort for en sensor som aldri sluttet',
   assert.equal(device.available, true);
 });
 
-test('temperaturbetingelsen sammenligner siste måling og svarer aldri null', () => {
+test('the temperature condition compares the last reading and never answers null', () => {
   const app = makeApp();
   const listeners = {};
   app.homey.flow = {

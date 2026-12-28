@@ -1,15 +1,15 @@
 'use strict';
 
-// Lager én mappe og én zip per nettleser under dist/. Koden er felles; bare
-// manifestet skiller seg. Firefox vil ha manifestet under navnet
-// manifest.json, så det kopieres inn med riktig navn i stedet for at vi
-// holder to nesten like mapper i sync for hånd.
+// Makes one folder and one zip per browser under dist/. The code is shared; only
+// the manifest differs. Firefox wants the manifest under the name manifest.json,
+// so it is copied in with the right name instead of us keeping two almost
+// identical folders in sync by hand.
 //
 //   node build.js
 //
-// Zip lages med tar, ikke PowerShells Compress-Archive: den skriver
-// baklengs skråstrek i stiene på Windows PowerShell 5.1, og da avviser
-// addons.mozilla.org pakken fordi icons\icon16.png ikke finnes.
+// The zip is made with tar, not PowerShell's Compress-Archive: that writes
+// backslashes in the paths on Windows PowerShell 5.1, and then addons.mozilla.org
+// rejects the package because icons\icon16.png does not exist.
 
 const fs = require('fs');
 const path = require('path');
@@ -37,9 +37,9 @@ function build({ name, manifest }) {
   const { version } = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
   const zip = path.join(DIST, `nest-protect-setup-helper-${name}-${version}.zip`);
   fs.rmSync(zip, { force: true });
-  // Windows' egen bsdtar kan skrive zip. GNU tar fra Git Bash kan ikke, og
-  // leser «C:» i en absolutt sti som en ekstern maskin; derfor både fast sti
-  // til verktøyet og relativ sti til zip-filen.
+  // Windows' own bsdtar can write zip. GNU tar from Git Bash cannot, and reads "C:"
+  // in an absolute path as a remote machine; hence both a fixed path to the tool and
+  // a relative path to the zip file.
   const tar = process.platform === 'win32'
     ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
     : 'tar';

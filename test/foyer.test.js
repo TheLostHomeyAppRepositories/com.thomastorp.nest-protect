@@ -13,9 +13,9 @@ const {
 const { isProtect, deviceKey, foyerState } = require('../lib/foyer-protect');
 const { toCapabilities, alarms, STATUS_EMERGENCY } = require('../lib/topaz');
 
-// Svarene bygges her felt for felt etter foyer.proto. Formen er den samme som
-// en ekte GetHomeGraph og GetTraits mot en konto med sju Protect ga 12.12.2026,
-// men uten ekte navn, id-er eller adresse.
+// The responses are built here field by field from foyer.proto. The shape is the same as
+// a real GetHomeGraph and GetTraits against an account with seven Protects gave on
+// 12.12.2026, but without real names, ids or address.
 
 const s = wire.encodeString;
 const m = wire.encodeMessage;
@@ -26,7 +26,7 @@ const double = (field, value) => {
   return Buffer.concat([Buffer.from([(field << 3) | 1]), bytes]);
 };
 
-// google.protobuf.Struct med strenger og lister av strenger.
+// google.protobuf.Struct with strings and lists of strings.
 const structField = (name, value) => m(1, [
   s(1, name),
   m(2, [Array.isArray(value) ? m(6, value.map((item) => m(1, [s(3, item)]))) : s(3, value)]),
@@ -47,7 +47,7 @@ const protectDevice = ({
   m(39, [m(1, [s(1, 'PHX'), s(2, `DEVICE_${phx}`)])]),
 ];
 
-// En Homey-enhet delt med Google: samme type-familie, men ikke Nest.
+// A Homey device shared with Google: same type family, but not Nest.
 const sharedHomeyDevice = [
   m(1, [s(1, 'homey-1'), m(2, [s(1, 'athom-cloud-assistant-devices'), s(2, 'abc')])]),
   s(4, 'Stuesensor'),
@@ -61,7 +61,7 @@ const graph = Buffer.concat([
     m(7, protectDevice({ uuid: 'p-hall', name: 'Hallway', phx: '18B4300000000001', wired: true })),
     m(7, protectDevice({ uuid: 'p-kitchen', name: 'Matbod', phx: '18B4300000000002' })),
     m(7, sharedHomeyDevice),
-    // Rommene har bare referanser, ikke detaljer.
+    // The rooms only have references, not details.
     m(6, [s(1, 'room-1'), s(3, 'Gang'), m(5, [m(1, [s(1, 'p-hall')])])]),
   ]),
 ]);
@@ -73,7 +73,7 @@ const sensor = (name, state, silence = 'DISALLOWED') => m(5, [
   m(1, [s(1, 'alarmSilenceState'), m(2, [s(3, silence)])]),
 ]);
 
-// Lista over sensorer er en ScalarValue med en array av properties.
+// The list of sensors is a ScalarValue with an array of properties.
 const sensorList = (smoke, co) => m(2, [s(1, 'currentSensorStateData'), m(2, [m(6, [
   m(1, [sensor('SmokeLevel', smoke)]),
   m(1, [sensor('CarbonMonoxideLevel', co)]),
@@ -91,21 +91,21 @@ const traitsFor = (uuid, opts = {}) => m(1, [
 
 // ---- protobuf ----
 
-test('protobuf: lange varinter og ukjente felt leses riktig', () => {
-  const buffer = Buffer.concat([v(1, 300), s(2, 'hei'), double(9, 1.5), s(3, 'x')]);
+test('protobuf: long varints and unknown fields are read correctly', () => {
+  const buffer = Buffer.concat([v(1, 300), s(2, 'hey'), double(9, 1.5), s(3, 'x')]);
   const fields = wire.decode(buffer);
   assert.equal(wire.first(fields, 1), 300);
-  assert.equal(wire.text(fields, 2), 'hei');
+  assert.equal(wire.text(fields, 2), 'hey');
   assert.equal(wire.double(fields, 9), 1.5);
   assert.equal(wire.text(fields, 3), 'x');
 });
 
-test('protobuf: avkortet svar kaster i stedet for å gi halve data', () => {
-  const buffer = s(2, 'hei hei');
+test('protobuf: a truncated response throws instead of giving half the data', () => {
+  const buffer = s(2, 'hey hey');
   assert.throws(() => wire.decode(buffer.subarray(0, buffer.length - 2)), /Truncated/);
 });
 
-test('forespørslene ber om skjulte Nest-typer og riktige enheter', () => {
+test('the requests ask for hidden Nest types and the right devices', () => {
   const request = wire.decode(homeGraphRequest('req-1'));
   assert.equal(wire.text(request, 3), 'req-1');
   assert.deepEqual([...wire.first(request, 10)], [1, 2]);
@@ -114,23 +114,23 @@ test('forespørslene ber om skjulte Nest-typer og riktige enheter', () => {
   assert.deepEqual(wire.messages(traits, 1).map((ref) => wire.text(ref, 1)), ['a', 'b']);
 });
 
-// ---- enhetslista ----
+// ---- the device list ----
 
-test('enhetslista: Protect finnes, rommet kommer fra romreferansen', () => {
+test('device list: the Protects are found, the room comes from the room reference', () => {
   const devices = parseHomeGraph(graph);
   const protects = devices.filter(isProtect);
-  assert.equal(protects.length, 2, 'den delte Homey-enheten er ikke en Protect');
+  assert.equal(protects.length, 2, 'the shared Homey device is not a Protect');
 
   const hall = protects.find((d) => d.uuid === 'p-hall');
-  assert.equal(hall.name, 'Hallway', 'romreferansen uten navn skal ikke viske ut navnet');
+  assert.equal(hall.name, 'Hallway', 'the nameless room reference must not wipe out the name');
   assert.equal(hall.room, 'Gang');
   assert.equal(deviceKey(hall), '18B4300000000001');
   assert.deepEqual(hall.attributes.supportedEnergySources, ['WIRE', 'BATTERY']);
 });
 
-// ---- tilstand ----
+// ---- state ----
 
-test('tilstanden: røyk, CO, batteri og tilkobling', () => {
+test('the state: smoke, CO, battery and connectivity', () => {
   const traits = parseTraits(Buffer.concat([traitsFor('p-hall')]));
   const t = traits.get('p-hall');
   assert.equal(t.charging.capacityRemainingPercentage, 51);
@@ -138,24 +138,24 @@ test('tilstanden: røyk, CO, batteri og tilkobling', () => {
   assert.equal(t.sensorState.currentSensorStateData[0].currentSensorState, 'no smoke detected');
 });
 
-test('Foyer-tilstand gir samme capabilities som home.nest.com der den vet noe', () => {
+test('Foyer state gives the same capabilities as home.nest.com where it knows something', () => {
   const [hall] = parseHomeGraph(graph).filter(isProtect);
   const traits = parseTraits(traitsFor('p-hall')).get('p-hall');
   const serials = new Map([['18B4300000000001', '06CA01AC00000001']]);
   const state = foyerState(hall, traits, serials);
 
-  assert.equal(state.id, '06CA01AC00000001', 'samme id som Homey-enheten, via lagret kobling');
+  assert.equal(state.id, '06CA01AC00000001', 'same id as the Homey device, via the stored link');
   assert.equal(state.wired, true);
   assert.equal(state.replaceBy, '2032-08-23T07:00:00.000Z');
 
   const caps = toCapabilities(state);
   assert.deepEqual(caps, { alarm_smoke: false, alarm_co: false, alarm_battery: false });
-  assert.equal('alarm_heat' in caps, false, 'varme er ukjent i Foyer og skal stå urørt');
+  assert.equal('alarm_heat' in caps, false, 'heat is unknown in Foyer and must be left untouched');
   assert.equal('alarm_tamper' in caps, false);
   assert.equal('measure_voltage' in caps, false);
 });
 
-test('røyk eller «high» er full alarm; lavt batteri gir batterialarm', () => {
+test('smoke or "high" is a full alarm; low battery gives a battery alarm', () => {
   const [hall] = parseHomeGraph(graph).filter(isProtect);
   const smoke = foyerState(hall, parseTraits(traitsFor('p-hall', { smoke: 'smoke detected' })).get('p-hall'));
   assert.equal(smoke.smoke, STATUS_EMERGENCY);
@@ -163,29 +163,29 @@ test('røyk eller «high» er full alarm; lavt batteri gir batterialarm', () => 
   assert.equal(co.co, STATUS_EMERGENCY);
   assert.equal(toCapabilities(co).alarm_battery, true);
   const medium = foyerState(hall, parseTraits(traitsFor('p-hall', { co: 'medium' })).get('p-hall'));
-  assert.equal(medium.co, 0, 'medium CO er under alarmgrensen');
+  assert.equal(medium.co, 0, 'medium CO is below the alarm threshold');
 });
 
-test('ukjent tekst fra Google blir ukjent, ikke «ingen alarm»', () => {
+test('unknown text from Google becomes unknown, not "no alarm"', () => {
   const [hall] = parseHomeGraph(graph).filter(isProtect);
   const state = foyerState(hall, parseTraits(traitsFor('p-hall', { smoke: 'something new' })).get('p-hall'));
   assert.equal(state.smoke, null);
   assert.equal('alarm_smoke' in toCapabilities(state), false);
 });
 
-test('uten lagret kobling brukes enhetsnøkkelen som id', () => {
+test('without a stored link the device key is used as id', () => {
   const [hall] = parseHomeGraph(graph).filter(isProtect);
   assert.equal(foyerState(hall, {}).id, '18B4300000000001');
 });
 
-test('«alarmen er over» virker i Foyer selv om varme er ukjent', () => {
+test('"the alarm is over" works in Foyer even though heat is unknown', () => {
   const [hall] = parseHomeGraph(graph).filter(isProtect);
   const state = foyerState(hall, parseTraits(traitsFor('p-hall')).get('p-hall'));
   assert.equal(alarms(state).any, false);
-  assert.equal(alarms({ ...state, source: undefined }).any, null, 'home.nest.com-tilstand med ukjent varme er fortsatt ukjent');
+  assert.equal(alarms({ ...state, source: undefined }).any, null, 'home.nest.com state with unknown heat is still unknown');
 });
 
-// ---- appen ----
+// ---- the app ----
 
 const originalLoad = Module._load;
 Module._load = function load(request, ...rest) {
@@ -196,8 +196,8 @@ const NestProtectApp = require('../app');
 const ProtectDevice = require('../drivers/protect/device');
 Module._load = originalLoad;
 
-// Standard er oppsettet før stengingen: issueToken og cookie. Uten issueToken
-// er appen i ren Google Home-modus, og det testes for seg.
+// The default is the setup from before the shutdown: issueToken and cookie. Without
+// issueToken the app is in pure Google Home mode, and that is tested separately.
 const ISSUE_TOKEN = 'https://accounts.google.com/o/oauth2/iframerpc?action=issueToken&login_hint=x&client_id=y';
 
 function makeApp(settings = {}) {
@@ -222,7 +222,7 @@ function makeApp(settings = {}) {
   return app;
 }
 
-test('appen husker koblingen nøkkel → serienummer mens home.nest.com svarer', () => {
+test('the app remembers the key → serial number link while home.nest.com answers', () => {
   const app = makeApp();
   app._buckets = [{
     object_key: 'topaz.18B4300000000001',
@@ -233,7 +233,7 @@ test('appen husker koblingen nøkkel → serienummer mens home.nest.com svarer',
   assert.deepEqual(app.store.deviceKeys, { '18B4300000000001': '06CA01AC00000001' });
 });
 
-test('en Google Home-runde publiserer varslerne under samme id som før', async () => {
+test('a Google Home round publishes the detectors under the same id as before', async () => {
   const app = makeApp({ deviceKeys: { '18B4300000000001': '06CA01AC00000001' } });
   const fake = {
     devices: async () => parseHomeGraph(graph),
@@ -248,17 +248,17 @@ test('en Google Home-runde publiserer varslerne under samme id som før', async 
   await app._pollFoyer(client);
 
   assert.deepEqual(published, [['06CA01AC00000001', '18B4300000000002']]);
-  assert.equal(app.isHome(), null, 'Hjemme/Borte er ukjent i Google Home');
+  assert.equal(app.isHome(), null, 'Home/Away is unknown in Google Home');
 });
 
-test('tvunget Google Home-modus via innstillingen', () => {
+test('forced Google Home mode via the setting', () => {
   assert.equal(makeApp({ connectionMode: 'googlehome' })._usingFoyer(), true);
   assert.equal(makeApp()._usingFoyer(), false);
 });
 
-// ---- enheten ----
+// ---- the device ----
 
-test('en Protect i Google Home-modus fjerner ingen capabilities og visker ikke ut info', async () => {
+test('a Protect in Google Home mode removes no capabilities and does not wipe info', async () => {
   const device = new ProtectDevice();
   const settings = { serial: '06CA01AC00000001', model: 'Topaz-2.7', checkSensors: '✓ ok', software: '4.0' };
   let removed = 0;
@@ -292,14 +292,14 @@ test('en Protect i Google Home-modus fjerner ingen capabilities og visker ikke u
   await device._apply(new Map([[state.id, { state, label: 'Hallway' }]]));
 
   assert.equal(removed, 0);
-  assert.equal(settings.model, 'Topaz-2.7', 'modellen fra home.nest.com blir stående');
-  assert.equal(settings.checkSensors, '✓ ok', 'sjekkene fra home.nest.com blir stående');
-  assert.equal(settings.software, '5.0rc38', 'det Google Home faktisk vet, oppdateres');
+  assert.equal(settings.model, 'Topaz-2.7', 'the model from home.nest.com is kept');
+  assert.equal(settings.checkSensors, '✓ ok', 'the checks from home.nest.com are kept');
+  assert.equal(settings.software, '5.0rc38', 'what Google Home actually knows is updated');
 });
 
-// ---- byttet ----
+// ---- the switchover ----
 
-test('når home.nest.com slutter å svare, går appen over til Google Home', async () => {
+test('when home.nest.com stops answering, the app switches to Google Home', async () => {
   const app = makeApp({ deviceKeys: { '18B4300000000001': '06CA01AC00000001' } });
   app._connectionTrigger = { trigger: async () => {} };
   app._buckets = [];
@@ -310,7 +310,7 @@ test('når home.nest.com slutter å svare, går appen over til Google Home', asy
 
   let launches = 0;
   const client = {
-    // Slik ser det ut når home.nest.com er borte: Google gir token, Nest svarer ikke.
+    // This is how it looks when home.nest.com is gone: Google gives a token, Nest does not answer.
     appLaunch: async () => { launches += 1; throw new Error('Fetching devices from Nest failed (HTTP 404)'); },
     invalidate() {},
   };
@@ -326,17 +326,17 @@ test('når home.nest.com slutter å svare, går appen over til Google Home', asy
 
   await app._run();
 
-  assert.equal(launches, 3, 'tre forsøk mot home.nest.com før byttet');
+  assert.equal(launches, 3, 'three attempts against home.nest.com before the switch');
   assert.equal(app._mode, 'foyer');
   assert.equal(app.isConnected(), true);
   assert.ok(app.states().has('06CA01AC00000001'));
 });
 
-// ---- JSPB: cookie-veien ----
+// ---- JSPB: the cookie route ----
 //
-// Samme hjem og samme tilstand som de binære fiksturene over, skrevet slik
-// clients6.google.com sender dem: felt n på plass n-1. Formen er hentet fra et
-// ekte svar 13.12.2026, uten ekte navn eller id-er.
+// The same home and the same state as the binary fixtures above, written the way
+// clients6.google.com sends them: field n at position n-1. The shape is taken from a
+// real response 13.12.2026, without real names or ids.
 
 const at = (entries) => {
   const list = [];
@@ -393,32 +393,32 @@ const jTraitsFor = (uuid, opts = {}) => [[uuid], [
   ]] })]]],
 ]];
 
-test('JSPB: enhetslista leses likt som det binære svaret', () => {
+test('JSPB: the device list reads the same as the binary response', () => {
   assert.deepEqual(parseHomeGraph(wire.fromJspb(jGraph)), parseHomeGraph(graph));
 });
 
-test('JSPB: tilstanden leses likt som det binære svaret', () => {
+test('JSPB: the state reads the same as the binary response', () => {
   const json = parseTraits(wire.fromJspb([[jTraitsFor('p-hall', { smoke: 'smoke detected' })]]));
   const binary = parseTraits(traitsFor('p-hall', { smoke: 'smoke detected' }));
   assert.deepEqual(json, binary);
   assert.equal(json.get('p-hall').deviceStatus.online, true);
 });
 
-test('JSPB: høye feltnumre i et etterhengt objekt flytter ingenting', () => {
+test('JSPB: high field numbers in a trailing object do not shift anything', () => {
   const fields = wire.fromJspb(['a', null, { 100: 'b' }]);
   assert.equal(wire.text(fields, 1), 'a');
   assert.equal(wire.text(fields, 100), 'b');
   assert.equal(fields.has(3), false);
 });
 
-test('JSPB: forespørslene har formen clients6 godtar', () => {
-  // Felt 10 er typene; felt 3 (forespørsels-id) gir 503 og skal ikke være med.
+test('JSPB: the requests have the shape clients6 accepts', () => {
+  // Field 10 is the types; field 3 (request id) gives 503 and must not be included.
   assert.deepEqual(JSON.parse(homeGraphJspb()), [null, null, null, null, null, null, null, null, null, [1, 2]]);
-  // Uten det ytterste laget svarer Google 400.
+  // Without the outermost layer Google answers 400.
   assert.deepEqual(JSON.parse(traitsJspb(['a', 'b'])), [[['a'], ['b']]]);
 });
 
-// En falsk fetch som svarer det clients6 ville svart, og husker hva som ble sendt.
+// A fake fetch that answers what clients6 would answer, and remembers what was sent.
 function fakeFetch(respond) {
   const calls = [];
   const original = global.fetch;
@@ -439,10 +439,10 @@ const WEB_COOKIE = 'SID=s; HSID=h; SSID=ss; APISID=a; SAPISID=sap; __Secure-1PSI
   + '__Secure-1PAPISID=sap1; __Secure-3PAPISID=sap3; LSID=accounts-only; __Host-GAPS=accounts-only';
 const API_KEY = `AIza${'x'.repeat(35)}`;
 
-test('cookie-veien: signerer kallet, sender bare nettleserens cookies og tar vare på rotasjonen', async () => {
+test("cookie route: signs the call, sends only the browser's cookies and keeps the rotation", async () => {
   const saved = [];
   const fake = fakeFetch((url) => (url.endsWith('GetHomeGraph')
-    ? { body: JSON.stringify(jGraph), setCookies: ['SIDCC=ny; Path=/; Domain=.google.com'] }
+    ? { body: JSON.stringify(jGraph), setCookies: ['SIDCC=new; Path=/; Domain=.google.com'] }
     : { body: JSON.stringify([[jTraitsFor('p-hall'), jTraitsFor('p-kitchen')]]) }));
   try {
     const foyer = new FoyerClient({
@@ -459,16 +459,16 @@ test('cookie-veien: signerer kallet, sender bare nettleserens cookies og tar var
     assert.equal(options.headers['x-goog-api-key'], API_KEY);
     assert.equal(options.headers.origin, 'https://home.google.com');
     assert.match(options.headers.authorization, /^SAPISIDHASH \d+_[0-9a-f]{40} SAPISID1PHASH \d+_[0-9a-f]{40} SAPISID3PHASH \d+_[0-9a-f]{40}$/);
-    assert.ok(!options.headers.cookie.includes('LSID'), 'cookies for accounts.google.com sendes ikke');
-    assert.ok(!options.headers.cookie.includes('__Host-'), 'host-cookies sendes ikke');
-    assert.deepEqual(saved, ['SIDCC=ny; Path=/; Domain=.google.com']);
+    assert.ok(!options.headers.cookie.includes('LSID'), 'cookies for accounts.google.com are not sent');
+    assert.ok(!options.headers.cookie.includes('__Host-'), 'host cookies are not sent');
+    assert.deepEqual(saved, ['SIDCC=new; Path=/; Domain=.google.com']);
     assert.equal(foyer.via, 'cookie');
   } finally {
     fake.restore();
   }
 });
 
-test('cookie-veien: 403 uten API-nøkkel er en nøkkelfeil, 401 er utlogging', async () => {
+test('cookie route: 403 without an API key is a key error, 401 is a sign-out', async () => {
   const unregistered = JSON.stringify([7, "Method doesn't allow unregistered callers (callers without established identity). Please use API Key"]);
   let fake = fakeFetch(() => ({ status: 403, body: unregistered }));
   try {
@@ -486,7 +486,7 @@ test('cookie-veien: 403 uten API-nøkkel er en nøkkelfeil, 401 er utlogging', a
   }
 });
 
-test('avvist issueToken: klienten går over til cookie-veien og blir der', async () => {
+test('rejected issueToken: the client moves to the cookie route and stays there', async () => {
   const refused = Object.assign(new Error('Google says this session is signed out (USER_LOGGED_OUT).'), {
     name: 'NestAuthError', retryable: false,
   });
@@ -503,14 +503,14 @@ test('avvist issueToken: klienten går over til cookie-veien og blir der', async
     assert.equal((await foyer.devices()).filter(isProtect).length, 2);
     assert.equal(foyer.via, 'cookie');
     await foyer.devices();
-    assert.equal(tokenCalls, 1, 'token-veien prøves ikke igjen');
+    assert.equal(tokenCalls, 1, 'the token route is not tried again');
     assert.equal(switched.length, 1);
   } finally {
     fake.restore();
   }
 });
 
-test('nettverksbrudd mot issueToken bytter ikke vei', async () => {
+test('a network outage against issueToken does not change route', async () => {
   const offline = Object.assign(new Error('Could not reach Google (ENOTFOUND)'), { name: 'NestAuthError', retryable: true });
   const fake = fakeFetch(() => ({ body: JSON.stringify(jGraph) }));
   try {
@@ -526,17 +526,17 @@ test('nettverksbrudd mot issueToken bytter ikke vei', async () => {
   }
 });
 
-test('uten issueToken er appen i ren Google Home-modus og prøver aldri home.nest.com', () => {
+test('without issueToken the app is in pure Google Home mode and never tries home.nest.com', () => {
   const app = makeApp({ issueToken: '', cookie: WEB_COOKIE, googleApiKey: API_KEY });
   assert.equal(app._usingFoyer(), true);
   assert.equal(app._nestPossible(), false);
   assert.equal(app._webRoute(), true);
-  // Nøkkelen er innebygd, så cookie-veien finnes uten at brukeren gjør noe.
-  assert.equal(makeApp({ cookie: WEB_COOKIE })._webRoute(), true, 'innebygd nøkkel');
-  assert.equal(makeApp({ cookie: '__Secure-3PSID=p3' })._webRoute(), false, 'cookien kan ikke signere');
+  // The key is built in, so the cookie route exists without the user doing anything.
+  assert.equal(makeApp({ cookie: WEB_COOKIE })._webRoute(), true, 'built-in key');
+  assert.equal(makeApp({ cookie: '__Secure-3PSID=p3' })._webRoute(), false, 'the cookie cannot sign');
 });
 
-test('avvist issueToken i home.nest.com-modus: appen går rett til Google Home via cookien', async () => {
+test('rejected issueToken in home.nest.com mode: the app goes straight to Google Home via the cookie', async () => {
   const { NestAuthError } = require('../lib/nest-auth');
   const app = makeApp({ cookie: WEB_COOKIE, googleApiKey: API_KEY, deviceKeys: { '18B4300000000001': '06CA01AC00000001' } });
   app._connectionTrigger = { trigger: async () => {} };
@@ -565,11 +565,11 @@ test('avvist issueToken i home.nest.com-modus: appen går rett til Google Home v
   await app._run();
 
   assert.equal(app._mode, 'foyer');
-  assert.ok(!slept.includes(30 * 60 * 1000), 'ingen halvtimes venting når cookie-veien virker');
+  assert.ok(!slept.includes(30 * 60 * 1000), 'no half hour wait when the cookie route works');
   assert.ok(app.states().has('06CA01AC00000001'));
 });
 
-test('Googles feiltekst kuttes aldri midt i en adresse', () => {
+test("Google's error text is never cut in the middle of an address", () => {
   const google = JSON.stringify([16, 'Request had invalid authentication credentials. Expected OAuth 2 access token, '
     + 'login cookie or other valid authentication credential. See https://developers.google.com/identity/sign-in/web/devconsole-project.']);
   const message = webErrorMessage(google);
@@ -577,10 +577,10 @@ test('Googles feiltekst kuttes aldri midt i en adresse', () => {
   assert.ok(!message.includes('http'), message);
   assert.match(message, /^Request had invalid authentication credentials\./);
   assert.ok(message.length <= 161);
-  assert.equal(webErrorMessage('<html>ikke json</html>'), null);
+  assert.equal(webErrorMessage('<html>not json</html>'), null);
 });
 
-test('test av verdier: når begge veiene avvises, vises beskjeden som sier hva man skal gjøre', async () => {
+test('testing values: when both routes are rejected, the message that says what to do is shown', async () => {
   const { NestClient } = require('../lib/nest-client');
   const { NestAuthError } = require('../lib/nest-auth');
   const app = makeApp();

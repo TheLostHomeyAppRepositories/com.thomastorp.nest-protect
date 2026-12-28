@@ -5,14 +5,14 @@ const assert = require('node:assert');
 
 const { fetchAccessToken } = require('../lib/nest-auth');
 
-// Vakthund mot en feil vi allerede har gjort. I 1.3.5 fjernet vi
-// __Secure-3PSIDTS fra krukka, i den tro at den ble foreldet fordi vi ikke
-// kan fornye den slik en nettleser gjør. Den er bundet til __Secure-3PSID:
-// en økt som ble opprettet med cookien krever den, og uten svarer Google
-// USER_LOGGED_OUT med én gang. Rullet tilbake samme dag.
+// Watchdog against a mistake we have already made. In 1.3.5 we removed
+// __Secure-3PSIDTS from the jar, believing it went stale because we cannot
+// renew it the way a browser does. It is bound to __Secure-3PSID:
+// a session that was created with the cookie requires it, and without it Google
+// answers USER_LOGGED_OUT at once. Rolled back the same day.
 //
-// Krukka skal sendes videre nøyaktig slik brukeren ga oss den. Vi legger
-// ikke til, og vi fjerner ikke.
+// The jar must be passed on exactly as the user gave it to us. We do not
+// add, and we do not remove.
 
 const ISSUE_TOKEN = 'https://accounts.google.com/o/oauth2/iframerpc'
   + '?action=issueToken&login_hint=x&client_id=y';
@@ -35,7 +35,7 @@ function stubFetch({ setCookie = [], body = { access_token: 't' } } = {}) {
   return { seen, restore: () => { global.fetch = original; } };
 }
 
-test('krukka sendes uendret til Google', async () => {
+test('the jar is sent unchanged to Google', async () => {
   const { seen, restore } = stubFetch();
   try {
     await fetchAccessToken(ISSUE_TOKEN, JAR_WITH_TS);
@@ -43,25 +43,25 @@ test('krukka sendes uendret til Google', async () => {
   } finally { restore(); }
 });
 
-test('__Secure-3PSIDTS lagres videre når Google ikke rører den', async () => {
-  const { restore } = stubFetch({ setCookie: ['__Secure-3PSIDCC=rotert; Path=/'] });
+test('__Secure-3PSIDTS is still stored when Google does not touch it', async () => {
+  const { restore } = stubFetch({ setCookie: ['__Secure-3PSIDCC=rotated; Path=/'] });
   try {
     const { cookie } = await fetchAccessToken(ISSUE_TOKEN, JAR_WITH_TS);
     assert.ok(cookie.includes('__Secure-3PSIDTS=f'), cookie);
-    assert.ok(cookie.includes('__Secure-3PSIDCC=rotert'), cookie);
+    assert.ok(cookie.includes('__Secure-3PSIDCC=rotated'), cookie);
   } finally { restore(); }
 });
 
-test('en rotert __Secure-3PSIDTS fra Google tas imot', async () => {
-  const { restore } = stubFetch({ setCookie: ['__Secure-3PSIDTS=ny; Path=/; Secure'] });
+test('a rotated __Secure-3PSIDTS from Google is accepted', async () => {
+  const { restore } = stubFetch({ setCookie: ['__Secure-3PSIDTS=new; Path=/; Secure'] });
   try {
     const { cookie, rotated } = await fetchAccessToken(ISSUE_TOKEN, JAR_WITH_TS);
-    assert.ok(cookie.includes('__Secure-3PSIDTS=ny'), cookie);
+    assert.ok(cookie.includes('__Secure-3PSIDTS=new'), cookie);
     assert.deepStrictEqual(rotated, ['__Secure-3PSIDTS']);
   } finally { restore(); }
 });
 
-test('en krukke uten cookien får den ikke oppfunnet', async () => {
+test('a jar without the cookie does not get it invented', async () => {
   const jar = '__Secure-3PSID=a; NID=c';
   const { seen, restore } = stubFetch();
   try {

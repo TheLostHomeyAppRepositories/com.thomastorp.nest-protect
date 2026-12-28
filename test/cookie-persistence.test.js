@@ -5,18 +5,18 @@ const assert = require('node:assert');
 
 const { authenticate } = require('../lib/nest-auth');
 
-// Rapportert av en bruker (USER_LOGGED_OUT etter en time): Google roterer
-// __Secure-3PSIDCC ved steg 1, men den roterte cookien ble tidligere bare
-// lagret hvis steg 2 (JWT) og steg 3 (session) også lyktes. Feilet et av dem,
-// gikk rotasjonen tapt, og neste fornyelse brukte den utdaterte cookien til
-// Google logget klienten ut. Samme feil som ha-nest-protect #555/#568.
+// Reported by a user (USER_LOGGED_OUT after an hour): Google rotates
+// __Secure-3PSIDCC at step 1, but the rotated cookie used to be saved only
+// if step 2 (JWT) and step 3 (session) also succeeded. If one of them failed,
+// the rotation was lost, and the next renewal used the outdated cookie until
+// Google signed the client out. Same bug as ha-nest-protect #555/#568.
 
 const ISSUE_TOKEN = 'https://accounts.google.com/o/oauth2/iframerpc'
   + '?action=issueToken&login_hint=x&client_id=y';
 const OLD_COOKIE = '__Secure-3PSID=abc';
 
-// Stubber fetch per steg ut fra URL. rotate=true lar steg 1 sette en ny
-// __Secure-3PSIDCC; jwtOk=false lar steg 2 feile etter at steg 1 lyktes.
+// Stubs fetch per step based on the URL. rotate=true lets step 1 set a new
+// __Secure-3PSIDCC; jwtOk=false makes step 2 fail after step 1 succeeded.
 function stubChain({ rotate = true, jwtOk = true } = {}) {
   const original = global.fetch;
   global.fetch = async (url) => {
@@ -48,7 +48,7 @@ function stubChain({ rotate = true, jwtOk = true } = {}) {
   return () => { global.fetch = original; };
 }
 
-test('rotert cookie lagres selv om JWT-steget feiler etterpå', async () => {
+test('a rotated cookie is saved even if the JWT step fails afterwards', async () => {
   const restore = stubChain({ rotate: true, jwtOk: false });
   let saved = null;
   try {
@@ -57,13 +57,13 @@ test('rotert cookie lagres selv om JWT-steget feiler etterpå', async () => {
       /Nest authentication service/,
     );
   } finally { restore(); }
-  // Det avgjørende: cookien ble lagret FØR feilen, ikke tapt med den.
-  assert.ok(saved, 'onCookie ble kalt');
-  assert.ok(saved.includes('__Secure-3PSIDCC=NEW'), 'fikk den roterte verdien');
-  assert.ok(saved.includes('__Secure-3PSID=abc'), 'beholdt den opprinnelige økt-cookien');
+  // The crucial part: the cookie was saved BEFORE the error, not lost with it.
+  assert.ok(saved, 'onCookie was called');
+  assert.ok(saved.includes('__Secure-3PSIDCC=NEW'), 'got the rotated value');
+  assert.ok(saved.includes('__Secure-3PSID=abc'), 'kept the original session cookie');
 });
 
-test('rotert cookie lagres også ved full suksess', async () => {
+test('a rotated cookie is also saved on full success', async () => {
   const restore = stubChain({ rotate: true, jwtOk: true });
   let saved = null;
   try {
@@ -73,7 +73,7 @@ test('rotert cookie lagres også ved full suksess', async () => {
   assert.ok(saved && saved.includes('__Secure-3PSIDCC=NEW'));
 });
 
-test('ingen rotasjon → onCookie kalles ikke', async () => {
+test('no rotation → onCookie is not called', async () => {
   const restore = stubChain({ rotate: false, jwtOk: true });
   let called = false;
   try {
@@ -82,20 +82,20 @@ test('ingen rotasjon → onCookie kalles ikke', async () => {
   assert.equal(called, false);
 });
 
-// --- 1.3.4: instrumentering og tydelig USER_LOGGED_OUT ---
+// --- 1.3.4: instrumentation and a clear USER_LOGGED_OUT ---
 
 const { changedCookieNames, fetchAccessToken } = require('../lib/nest-auth');
 
-test('changedCookieNames gir bare navn, sortert, aldri verdier', () => {
+test('changedCookieNames gives only names, sorted, never values', () => {
   const before = '__Secure-3PSID=a; __Secure-3PSIDCC=old; NID=1';
   const after = '__Secure-3PSID=a; __Secure-3PSIDCC=new; NID=1; __Secure-3PSIDTS=ts';
   assert.deepEqual(changedCookieNames(before, after), ['__Secure-3PSIDCC', '__Secure-3PSIDTS']);
   assert.deepEqual(changedCookieNames(before, before), []);
-  // fjernet teller også som endret
+  // removed also counts as changed
   assert.deepEqual(changedCookieNames(before, '__Secure-3PSID=a; NID=1'), ['__Secure-3PSIDCC']);
 });
 
-test('fetchAccessToken rapporterer hvilke cookies som roterte', async () => {
+test('fetchAccessToken reports which cookies rotated', async () => {
   const restore = stubChain({ rotate: true, jwtOk: true });
   try {
     const token = await fetchAccessToken(ISSUE_TOKEN, OLD_COOKIE);
@@ -104,13 +104,13 @@ test('fetchAccessToken rapporterer hvilke cookies som roterte', async () => {
   } finally { restore(); }
 });
 
-test('onExchange kalles også når Google ikke roterte noe', async () => {
+test('onExchange is also called when Google did not rotate anything', async () => {
   const restore = stubChain({ rotate: false, jwtOk: true });
   const seen = [];
   try {
     await authenticate(ISSUE_TOKEN, OLD_COOKIE, {
       onExchange: async (info) => { seen.push(info); },
-      onCookie: async () => { throw new Error('skal ikke kalles uten endring'); },
+      onCookie: async () => { throw new Error('must not be called without a change'); },
     });
   } finally { restore(); }
   assert.equal(seen.length, 1);
@@ -119,7 +119,7 @@ test('onExchange kalles også når Google ikke roterte noe', async () => {
   assert.equal(seen[0].setCookieCount, 0);
 });
 
-test('USER_LOGGED_OUT forklarer at brukeren må reparere', async () => {
+test('USER_LOGGED_OUT explains that the user has to repair', async () => {
   const original = global.fetch;
   global.fetch = async () => ({
     ok: true, status: 200,

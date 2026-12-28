@@ -7,7 +7,7 @@ const { buildWhereMap, deviceLabel, whereIdOf } = require('../lib/where');
 const { parseTopaz } = require('../lib/topaz');
 const { WIRED_HALLWAY, BATTERY_OFFICE, WHERE_BUCKET } = require('./fixtures');
 
-test('bygger oppslag fra where-bøtta', () => {
+test('builds a lookup from the where bucket', () => {
   const map = buildWhereMap([WHERE_BUCKET]);
 
   assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000001'), 'Kontor');
@@ -15,14 +15,14 @@ test('bygger oppslag fra where-bøtta', () => {
   assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000002'), 'Teknisk rom');
 });
 
-test('bøtter som ikke er where hoppes over', () => {
+test('buckets that are not where are skipped', () => {
   assert.strictEqual(buildWhereMap([WIRED_HALLWAY]).size, 0);
   assert.strictEqual(buildWhereMap([]).size, 0);
 });
 
-test('rom og eget navn settes sammen', () => {
-  // To varslere står begge i «Hallway». Uten det egne navnet ville de vært
-  // umulige å skille i enhetslista.
+test('room and custom name are combined', () => {
+  // Two detectors are both in "Hallway". Without the custom name they would be
+  // impossible to tell apart in the device list.
   const state = parseTopaz(WIRED_HALLWAY);
   const map = buildWhereMap([WHERE_BUCKET]);
 
@@ -32,9 +32,9 @@ test('rom og eget navn settes sammen', () => {
   );
 });
 
-test('enhet uten eget navn får romnavnet', () => {
-  // Dette er tilfellet for tre av de sju. Før dette oppslaget het de
-  // serienummeret sitt.
+test('a device without a custom name gets the room name', () => {
+  // This is the case for three of the seven. Before this lookup they were named
+  // after their serial number.
   const state = parseTopaz(BATTERY_OFFICE);
   const map = buildWhereMap([WHERE_BUCKET]);
 
@@ -42,7 +42,7 @@ test('enhet uten eget navn får romnavnet', () => {
   assert.strictEqual(deviceLabel(state, map, whereIdOf(BATTERY_OFFICE)), 'Kontor');
 });
 
-test('likt rom- og egennavn gjentas ikke', () => {
+test('identical room and custom name is not repeated', () => {
   const map = buildWhereMap([WHERE_BUCKET]);
   const state = { name: 'Kontor', id: 'X' };
 
@@ -52,10 +52,10 @@ test('likt rom- og egennavn gjentas ikke', () => {
   );
 });
 
-test('ukjent rom faller tilbake på eget navn, så serienummer', () => {
+test('an unknown room falls back to the custom name, then the serial number', () => {
   const map = buildWhereMap([WHERE_BUCKET]);
 
-  assert.strictEqual(deviceLabel({ name: 'Loft', id: 'X' }, map, 'finnes-ikke'), 'Loft');
-  assert.strictEqual(deviceLabel({ name: null, id: 'X' }, map, 'finnes-ikke'), 'X');
+  assert.strictEqual(deviceLabel({ name: 'Loft', id: 'X' }, map, 'does-not-exist'), 'Loft');
+  assert.strictEqual(deviceLabel({ name: null, id: 'X' }, map, 'does-not-exist'), 'X');
   assert.strictEqual(deviceLabel({}, map, null), 'Nest Protect');
 });

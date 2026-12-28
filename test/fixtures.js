@@ -1,14 +1,14 @@
 'use strict';
 
-// Ekte topaz-bøtter, hentet fra en kjørende Homey 15. august 2026. Beholdt
-// ordrett slik Nest leverte dem, inkludert felt vi ikke bruker: da fanger
-// testene opp hvis en fremtidig endring plutselig begynner å lese noe som
-// ikke er der på alle modeller.
+// Real topaz buckets, captured from a running Homey on 15 August 2026. Kept
+// verbatim as Nest delivered them, including fields we do not use: that way the
+// tests catch it if a future change suddenly starts reading something that
+// is not there on all models.
 //
-// De tre er valgt fordi de dekker forskjellene: en nettdrevet Topaz-2.7 med
-// bevegelse, en batteridrevet Topaz-2.33 uten, og den med lavest spenning.
+// The three were chosen because they cover the differences: a wired Topaz-2.7 with
+// motion sensing, a battery Topaz-2.33 without, and the one with the lowest voltage.
 
-// Nettdrevet. Merk auto_away: true, altså ingen til stede.
+// Wired. Note auto_away: true, that is, nobody present.
 const WIRED_HALLWAY = {
   object_key: 'topaz.18B4300000000001',
   object_revision: 644,
@@ -56,7 +56,7 @@ const WIRED_HALLWAY = {
   },
 };
 
-// Batteridrevet. line_power_present er false selv om enheten er frisk.
+// Battery powered. line_power_present is false even though the device is healthy.
 const BATTERY_KITCHEN = {
   object_key: 'topaz.18B4300000000002',
   object_revision: 24721,
@@ -104,8 +104,8 @@ const BATTERY_KITCHEN = {
   },
 };
 
-// Lavest spenning av de sju, og uten `description`: Nest lar navnet stå tomt
-// når rommet er valgt fra den innebygde lista i stedet for skrevet inn.
+// Lowest voltage of the seven, and without `description`: Nest leaves the name empty
+// when the room is picked from the built-in list instead of typed in.
 const BATTERY_OFFICE = {
   object_key: 'topaz.18B4300000000003',
   object_revision: -14474,
@@ -132,9 +132,9 @@ const BATTERY_OFFICE = {
   },
 };
 
-// Romnavnene, hentet ordrett fra husstandens where-bøtte. Merk blandingen:
-// rom Thomas har laget selv er norske, Nests innebygde er engelske. Structure-
-// bøtta er bevisst ikke tatt med — den inneholder adresse og koordinater.
+// The room names, taken verbatim from the where bucket of a test installation. Note the
+// mix: rooms the owner created are Norwegian, Nest's built-in ones are English. The
+// structure bucket is deliberately left out: it contains address and coordinates.
 const WHERE_BUCKET = {
   object_key: 'where.11111111-2222-3333-4444-555555555555',
   object_revision: 12,
@@ -158,9 +158,9 @@ const WHERE_BUCKET = {
   },
 };
 
-// Ingen av de sju enhetene har noen gang stått i alarm mens vi har logget, så
-// alarmtilstandene må konstrueres. Vi endrer bare statusfeltet og lar resten
-// av bøtta stå: det er nøyaktig det Nest gjør når det brenner.
+// None of the seven devices has ever been in alarm while we have been logging, so
+// the alarm states have to be constructed. We only change the status field and leave
+// the rest of the bucket: that is exactly what Nest does when there is a fire.
 function withStatus(bucket, changes) {
   return {
     ...bucket,

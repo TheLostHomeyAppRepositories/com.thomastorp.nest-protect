@@ -7,9 +7,9 @@ const { mergeBuckets, subscribeObjects } = require('../lib/nest-client');
 const { parseTopaz, toCapabilities } = require('../lib/topaz');
 const { WIRED_HALLWAY, BATTERY_KITCHEN } = require('./fixtures');
 
-test('bøtter vi ikke fikk svar om blir stående', () => {
-  // Nest svarer bare med det som er endret. Uten sammenslåing ville de andre
-  // varslerne forsvunnet fra tilstanden ved hver eneste oppdatering.
+test('buckets we got no answer about are kept', () => {
+  // Nest only answers with what has changed. Without merging, the other
+  // detectors would vanish from the state on every single update.
   const merged = mergeBuckets([WIRED_HALLWAY, BATTERY_KITCHEN], [
     { ...WIRED_HALLWAY, object_revision: 999 },
   ]);
@@ -18,10 +18,10 @@ test('bøtter vi ikke fikk svar om blir stående', () => {
   assert.ok(merged.some((b) => b.object_key === BATTERY_KITCHEN.object_key));
 });
 
-test('en delvis bøtte fjerner ikke felt vi allerede kjente', () => {
-  // Dette er den farlige varianten: kommer det en oppdatering med bare
-  // batterinivå, ville en ren erstatning etterlatt en bøtte uten smoke_status.
-  // Den leses som ukjent, og en levende alarm ville forsvunnet fra Homey.
+test('a partial bucket does not remove fields we already knew', () => {
+  // This is the dangerous variant: if an update arrives with only the
+  // battery level, a plain replacement would leave a bucket without smoke_status.
+  // It reads as unknown, and a live alarm would vanish from Homey.
   const partial = {
     object_key: WIRED_HALLWAY.object_key,
     object_revision: 700,
@@ -32,14 +32,14 @@ test('en delvis bøtte fjerner ikke felt vi allerede kjente', () => {
   const [merged] = mergeBuckets([WIRED_HALLWAY], [partial]);
   const caps = toCapabilities(parseTopaz(merged));
 
-  assert.strictEqual(merged.value.battery_level, 5100, 'ny verdi skal gjelde');
-  assert.strictEqual(merged.value.smoke_status, 0, 'gammel verdi skal overleve');
-  assert.strictEqual(merged.object_revision, 700, 'revisjonen skal oppdateres');
+  assert.strictEqual(merged.value.battery_level, 5100, 'the new value must apply');
+  assert.strictEqual(merged.value.smoke_status, 0, 'the old value must survive');
+  assert.strictEqual(merged.object_revision, 700, 'the revision must be updated');
   assert.strictEqual(caps.alarm_smoke, false);
   assert.strictEqual(caps.measure_voltage, 5.1);
 });
 
-test('en delvis bøtte kan heve en alarm uten å røre resten', () => {
+test('a partial bucket can raise an alarm without touching the rest', () => {
   const partial = {
     object_key: WIRED_HALLWAY.object_key,
     object_revision: 701,
@@ -51,17 +51,17 @@ test('en delvis bøtte kan heve en alarm uten å røre resten', () => {
   const caps = toCapabilities(parseTopaz(merged));
 
   assert.strictEqual(caps.alarm_smoke, true);
-  assert.strictEqual(caps.alarm_co, false, 'CO skal beholde kjent verdi');
+  assert.strictEqual(caps.alarm_co, false, 'CO must keep its known value');
   assert.strictEqual(merged.value.serial_number, WIRED_HALLWAY.value.serial_number);
 });
 
-test('en ukjent bøtte legges til', () => {
+test('an unknown bucket is added', () => {
   const merged = mergeBuckets([WIRED_HALLWAY], [BATTERY_KITCHEN]);
   assert.strictEqual(merged.length, 2);
 });
 
-test('subscribe sender alle tre feltene Nest krever', () => {
-  // Utelates timestamp, svarer Nest umiddelbart med alt, og løkka går varm.
+test('subscribe sends all three fields Nest requires', () => {
+  // If timestamp is left out, Nest answers immediately with everything, and the loop spins hot.
   const [obj] = subscribeObjects([WIRED_HALLWAY]);
 
   assert.deepStrictEqual(Object.keys(obj).sort(), [

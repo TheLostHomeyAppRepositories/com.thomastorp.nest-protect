@@ -2,8 +2,9 @@
 
 const Homey = require('homey');
 
-// Samme venting som varslerne: appen har som regel hentet alt før paringen
-// åpnes, og ellers venter vi på første henting i stedet for å hente selv.
+// The same waiting as for the alarms: the app has usually fetched everything
+// before pairing opens, and otherwise we wait for the first fetch instead of
+// fetching ourselves.
 const WAIT_TIMEOUT_MS = 30000;
 
 class TemperatureSensorDriver extends Homey.Driver {
@@ -36,8 +37,8 @@ class TemperatureSensorDriver extends Homey.Driver {
     }));
   }
 
-  // Har appen alt publisert, er svaret klart. Ellers venter vi på hendelsen,
-  // med en frist så paringen ikke henger.
+  // If the app has already published, the answer is ready. Otherwise we wait for the
+  // event, with a deadline so pairing does not hang.
   _waitForSensors(app) {
     const known = app.sensors();
     if (known.size > 0 || app.status().lastUpdate) return Promise.resolve(known);

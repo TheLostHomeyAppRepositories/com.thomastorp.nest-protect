@@ -20,8 +20,8 @@
     .row .sub { font-size: 12.5px; opacity: .6; margin-top: 2px; }
     .row .val { font-size: 13px; opacity: .6; flex: none; }
 
-    /* Advarselen om cookien skal ikke gå i ett med resten. Den er det ene
-       stedet på siden der en uoppmerksom bruker kan gjøre reell skade. */
+    /* The warning about the cookie must not blend in with the rest. It is the
+       one place on the page where a careless user can do real damage. */
     .warn { border-left: 3px solid #e08b00; background: rgba(224,139,0,.10);
             padding: 11px 12px; border-radius: 6px; margin: 0 0 16px;
             font-size: 12.5px; line-height: 1.5; }
@@ -48,8 +48,8 @@
     #msgbox.bad { color: #b3261e; }
     #msgbox.ok { color: #157a3c; }
 
-    /* Innloggingen tar rundt sju sekunder. Uten noe som beveger seg ser siden
-       ut som om klikket aldri traff. */
+    /* Sign-in takes about seven seconds. Without something moving, the page
+       looks as if the click never registered. */
     .spin { width: 13px; height: 13px; flex: none; border-radius: 50%;
             border: 2px solid rgba(128,128,128,.35); border-top-color: #1f8fff;
             animation: rot .7s linear infinite; }
@@ -65,8 +65,8 @@
     .addon ol { margin-top: 6px; }
     .addon a { color: #1f8fff; }
 
-    /* Verdier fra Chrome virker i et par timer. Det skal brukeren få vite
-       før de lagres, ikke når forbindelsen faller ut i kveld. */
+    /* Values from Chrome work for a couple of hours. The user should learn that
+       before they are saved, not when the connection drops out this evening. */
     .chrome-warn { border-left: 3px solid #b3261e; background: rgba(179,38,30,.10);
                    padding: 9px 11px; border-radius: 6px; margin: 10px 0 0;
                    font-size: 12.5px; line-height: 1.5; }
@@ -90,7 +90,7 @@
 
 <div class="warn" data-i18n="settings.warning"></div>
 
-<!-- Tillegget er hovedveien: færrest steg og ingen utviklerverktøy. -->
+<!-- The add-on is the main route: the fewest steps and no developer tools. -->
 <div class="addon">
   <div class="addon-title" data-i18n="settings.addonTitle"></div>
   <ol>
@@ -175,14 +175,14 @@
       el.placeholder = T(el.getAttribute('data-i18n-ph'));
     }
 
-    // Firefox, ikke Chrome: Chrome på Windows binder Google-økten til
-    // maskinens TPM, og verdier kopiert derfra dør etter rundt to og en halv
-    // time. Firefox har ikke den bindingen.
+    // Firefox, not Chrome: Chrome on Windows binds the Google session to the machine's
+    // TPM, and values copied from there die after about two and a half hours. Firefox
+    // does not have that binding.
     const ADDON_URL = 'https://addons.mozilla.org/firefox/addon/nest-protect-for-homey/';
     $('addonLink').href = ADDON_URL;
 
-    // Bare Chrome setter fedcm_enabled=true i issueToken-adressen, så den
-    // avslører hvor verdiene kom fra før de lagres.
+    // Only Chrome sets fedcm_enabled=true in the issueToken address, so it reveals
+    // where the values came from before they are saved.
     function checkBrowser() {
       const fromChrome = $('issueToken').value.includes('fedcm_enabled=true');
       $('chromeWarn').className = fromChrome ? 'chrome-warn' : 'chrome-warn hidden';
@@ -194,8 +194,8 @@
       $('msgbox').className = text ? (ok ? 'ok' : 'bad') : '';
     }
 
-    // Begge knappene låses, ikke bare den som ble trykket: et klikk på «lagre»
-    // midt i en pågående test ville startet en ny innlogging ved siden av.
+    // Both buttons are locked, not just the one that was pressed: a click on "save" in
+    // the middle of an ongoing test would have started a second sign-in alongside it.
     function busy(on, text) {
       $('test').disabled = on;
       $('save').disabled = on;
@@ -203,8 +203,8 @@
       show(text || '', true);
     }
 
-    // Leses hver for seg. Et samlet objekt ville latt en halvferdig utfylling
-    // overskrive den andre verdien med tom streng.
+    // Read one at a time. A combined object would let a half-finished fill-in
+    // overwrite the other value with an empty string.
     let loadedCookie = '';
     let loadedApiKey = '';
     Homey.get('issueToken', (err, value) => {
@@ -223,10 +223,10 @@
       loadedApiKey = value;
     });
 
-    // Lim inn en «Kopier som cURL» fra utviklerverktøyene, så fylles begge feltene ut.
-    // Samme tolkning som lib/curl-paste.js, holdt bevisst kort her fordi
-    // innstillingssiden ikke kan importere moduler. Kontrolltegn sjekkes tegn
-    // for tegn, aldri med en regex bygget av escape-koder.
+    // Paste a "Copy as cURL" from the developer tools and both fields are filled in.
+    // The same parsing as lib/curl-paste.js, deliberately kept short here because the
+    // settings page cannot import modules. Control characters are checked character by
+    // character, never with a regex built from escape codes.
     function stripCaret(text) {
       var s = String(text || '');
       s = s.split('^\r\n').join(' ').split('^\n').join(' ');
@@ -264,7 +264,7 @@
         var at = s.indexOf(marks[m]);
         if (at >= 0) { var v = quotedAfter(s, at + marks[m].length); if (v) { cookie = v.trim(); break; } }
       }
-      // Firefox legger cookien i en header, -H "Cookie: …", ikke i -b.
+      // Firefox puts the cookie in a header, -H "Cookie: …", not in -b.
       if (!cookie) {
         var lower = s.toLowerCase(), c = lower.indexOf('cookie:');
         while (c >= 0) {
@@ -276,7 +276,7 @@
           c = lower.indexOf('cookie:', c + 7);
         }
       }
-      // Fra home.google.com: API-nøkkelen står i en egen header.
+      // From home.google.com: the API key is in a header of its own.
       var apiKey = '', k = s.toLowerCase().indexOf('x-goog-api-key:');
       if (k >= 0) {
         var found = s.slice(k + 15).trim().match(/^AIza[0-9A-Za-z_-]{35}/);
@@ -306,13 +306,12 @@
         busy(false);
         if (err) return show(err.message || String(err), false);
         show(T('settings.saved'), true);
-        // Appen kobler til på nytt når verdiene endres, så statusen henger
-        // etter noen sekunder.
+        // The app reconnects when the values change, so the status lags by a few seconds.
         setTimeout(refresh, 3000);
       };
 
-      // Nøkkelen skrives bare når den er endret: hver skriving får appen
-      // til å koble til på nytt.
+      // The key is only written when it has changed: every write makes the app
+      // reconnect.
       const apiKey = $('apiKey').value.trim();
       const saveKey = (next) => {
         if (apiKey === loadedApiKey) return next(null);
@@ -322,9 +321,9 @@
         });
       };
 
-      // Appen roterer cookien selv. Ligger denne siden åpen når det skjer,
-      // holder feltet en verdi som allerede er utdatert — og å lagre den ville
-      // overskrevet den gjeldende med en foreldet.
+      // The app rotates the cookie itself. If this page is open when that happens, the
+      // field holds a value that is already out of date, and saving it would overwrite
+      // the current one with a stale one.
       const cookie = $('cookie').value.trim();
       saveKey((keyErr) => {
         if (keyErr) return done(keyErr);
@@ -349,14 +348,13 @@
       });
     });
 
-    // Tvinger appen til å hente alt på nytt. Nyttig når man vil se at kjeden
-    // virker uten å vente på at noe faktisk endrer seg hos Nest.
+    // Forces the app to fetch everything anew. Useful when you want to see that the
+    // chain works without waiting for something to actually change at Nest.
     $('refresh').addEventListener('click', () => {
       busy(true, T('settings.refreshing'));
       Homey.api('POST', '/refresh', null, (err) => {
         if (err) { busy(false); return show(err.message || String(err), false); }
-        // Hentingen tar noen sekunder, og statusen er ikke oppdatert før den
-        // er ferdig.
+        // The fetch takes a few seconds, and the status is not updated until it is done.
         setTimeout(() => { busy(false); refresh(); show(T('settings.refreshed'), true); }, 6000);
       });
     });
@@ -373,9 +371,8 @@
           let line = T('settings.disconnected')
             + (status.lastError ? ' — ' + status.lastError : '');
 
-          // Varselet er forsinket med en time, så uten dette kan siden ikke
-          // skille «nettopp mistet» fra «nede lenge nok til at telefonen har
-          // fått beskjed».
+          // The notification is delayed by an hour, so without this the page cannot tell
+          // "just lost" from "down long enough that the phone has been told".
           if (status.offlineSince) {
             const mins = Math.max(0, Math.round((Date.now() - new Date(status.offlineSince)) / 60000));
             line += ' · ' + T('settings.downFor', { minutes: mins });
@@ -390,17 +387,17 @@
             ? new Date(status.lastUpdate).toLocaleString()
             : T('settings.never'));
 
-        // Hvor dataene kommer fra. Etter stengingen av home.nest.com er det
-        // dette som viser om cookie-veien har tatt over.
+        // Where the data comes from. After the shutdown of home.nest.com this is what
+        // shows whether the cookie route has taken over.
         $('backend').textContent = status.backend === 'googlehome'
           ? T('settings.backendGoogleHome', {
             via: T(status.googleHomeVia === 'cookie' ? 'settings.viaCookie' : 'settings.viaToken'),
           })
           : T('settings.backendNest');
 
-        // Om Google faktisk roterer cookien. Står denne stille mens appen
-        // rapporterer USER_LOGGED_OUT, er det Google som avsluttet økten —
-        // ikke appen som mistet noe.
+        // Whether Google actually rotates the cookie. If this stands still while the app
+        // reports USER_LOGGED_OUT, it is Google that ended the session, not the app that
+        // lost something.
         $('rotation').textContent = status.cookieRotatedAt
           ? T('settings.cookieRotation', {
             when: new Date(status.cookieRotatedAt).toLocaleString(),
@@ -408,9 +405,9 @@
           })
           : T('settings.cookieRotationNever');
 
-        // Bygget som noder, ikke som HTML-streng. Navn og modell kommer fra
-        // Nest-kontoen, altså utenfra, og settes inn på den ene siden i hele
-        // appen som har Google-øktcookien i et felt.
+        // Built as nodes, not as an HTML string. Name and model come from the Nest
+        // account, that is from outside, and are inserted into the one page in the whole
+        // app that has the Google session cookie in a field.
         const list = $('devices');
         list.textContent = '';
 

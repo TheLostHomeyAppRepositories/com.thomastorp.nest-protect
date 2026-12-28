@@ -1,32 +1,32 @@
 'use strict';
 
-// Felles for bakgrunnsskriptet, popup-vinduet og testene. Ingen Chrome-API-er
-// her, bare tolking, slik at det som avgjør om verdiene er riktige kan testes
-// uten en nettleser.
+// Shared by the background script, the popup window and the tests. No Chrome APIs
+// here, only parsing, so that what decides whether the values are right can be
+// tested without a browser.
 
-// Samme krav som appen selv stiller i lib/protect-config.js. Utvidelsen skal
-// aldri gi brukeren noe appen kommer til å avvise.
+// The same requirements the app itself sets in lib/protect-config.js. The
+// extension must never give the user anything the app is going to reject.
 const ISSUE_TOKEN_PREFIX = 'https://accounts.google.com/o/oauth2/iframerpc';
 const REQUIRED_COOKIE = '__Secure-3PSID';
 
 function isIssueTokenUrl(url) {
   const text = String(url || '');
   if (!text.startsWith(ISSUE_TOKEN_PREFIX)) return false;
-  // Siden gjør flere iframerpc-kall. Bare issueToken er det appen kan bruke,
-  // og uten login_hint vet Google ikke hvilken konto det gjelder.
+  // The page makes several iframerpc calls. Only issueToken is something the app can
+  // use, and without login_hint Google does not know which account it concerns.
   return text.includes('action=issueToken')
     && text.includes('login_hint=')
     && text.includes('client_id=');
 }
 
-// Cookie-headeren slik Chrome faktisk sendte den på issueToken-forespørselen.
+// The Cookie header as Chrome actually sent it on the issueToken request.
 //
-// Første utgave satte den sammen selv med chrome.cookies, av alle cookiene som
-// gjaldt for adressen. Google svarte USER_LOGGED_OUT. Google-siden ligger
-// innebygd i home.nest.com, og da sender Chrome bare et utvalg av cookiene —
-// det er det utvalget appen etterligner, og det er det den manuelle metoden
-// kopierer. Å lese headeren i stedet for å gjette på den gir nøyaktig samme
-// verdi som DevTools.
+// The first version assembled it itself with chrome.cookies, from all the cookies
+// that applied to the address. Google answered USER_LOGGED_OUT. The Google page is
+// embedded in home.nest.com, and then Chrome sends only a selection of the
+// cookies: that selection is what the app imitates, and it is what the manual
+// method copies. Reading the header instead of guessing at it gives exactly the
+// same value as DevTools.
 function cookieFromHeaders(requestHeaders) {
   const header = (requestHeaders || [])
     .find((h) => h && String(h.name).toLowerCase() === 'cookie');
@@ -37,16 +37,16 @@ function hasSessionCookie(header) {
   return String(header || '').includes(`${REQUIRED_COOKIE}=`);
 }
 
-// home.google.com snakker med Google Home (Foyer) gjennom denne adressen, med
-// Google-cookiene og nettsidens API-nøkkel. Det er de to appen trenger for å
-// logge inn uten home.nest.com, som stenger 25. januar 2027.
+// home.google.com talks to Google Home (Foyer) through this address, with the
+// Google cookies and the website's API key. Those are the two the app needs to
+// sign in without home.nest.com, which closes on 25 January 2027.
 const GOOGLE_HOME_RPC = 'https://googlehomefoyer-pa.clients6.google.com/$rpc/google.internal.home.foyer.v1.';
 
 function isGoogleHomeRpc(url) {
   return String(url || '').startsWith(GOOGLE_HOME_RPC);
 }
 
-// Samme formkrav som appen stiller i lib/google-web.js.
+// The same shape requirement the app sets in lib/google-web.js.
 const API_KEY_PATTERN = /^AIza[0-9A-Za-z_-]{35}$/;
 
 function apiKeyFromHeaders(requestHeaders) {
@@ -56,13 +56,13 @@ function apiKeyFromHeaders(requestHeaders) {
   return API_KEY_PATTERN.test(value) ? value : '';
 }
 
-// Uten issueToken må cookien kunne signere kallene selv (SAPISIDHASH).
+// Without issueToken the cookie must be able to sign the calls itself (SAPISIDHASH).
 function hasWebCookies(header) {
   const names = cookieNames(header);
   return names.includes('SAPISID') && names.includes(REQUIRED_COOKIE);
 }
 
-// Bare navnene, til feilmeldinger. Verdiene skal aldri vises.
+// Names only, for error messages. The values must never be shown.
 function cookieNames(header) {
   return String(header || '')
     .split(';')

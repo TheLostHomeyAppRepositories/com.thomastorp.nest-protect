@@ -1,5 +1,5 @@
-# Holdes utenfor pakka som lastes opp til Homey. Testene og utviklerdokumentet
-# hører hjemme i repoet, ikke på en Homey Pro med knapp diskplass.
+# Kept out of the package uploaded to Homey. The tests and the developer document
+# belong in the repo, not on a Homey Pro with scarce disk space.
 test/
 README.md
 browser-extension/

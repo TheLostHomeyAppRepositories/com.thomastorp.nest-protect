@@ -1,7 +1,7 @@
 'use strict';
 
-// Broen innstillingssiden snakker gjennom. Siden har ingen tilgang til appens
-// objekter direkte, bare til disse.
+// The bridge the settings page talks through. The page has no direct access to the
+// app's objects, only to these.
 
 module.exports = {
   async getStatus({ homey }) {
@@ -13,9 +13,9 @@ module.exports = {
     return { ok: true };
   },
 
-  // Prøver verdiene før de lagres. Uten dette ville brukeren limt inn noe
-  // nesten-riktig, lagret, og lurt på hvorfor det er stille — feilen dukker
-  // ellers ikke opp før i appens logg.
+  // Tries the values before they are saved. Without this the user would paste
+  // something almost right, save, and wonder why it is quiet: the error would
+  // otherwise not show up until the app log.
   async testCredentials({ homey, body }) {
     return homey.app.testCredentials({
       issueToken: String((body && body.issueToken) || '').trim(),

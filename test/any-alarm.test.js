@@ -5,49 +5,49 @@ const assert = require('node:assert');
 
 const { alarms, combinedAlarms } = require('../lib/topaz');
 
-// Statusfeltene er tredelte: 0 ok, 1 varsel, 2 full alarm. Bare 2 er alarm.
+// The status fields have three levels: 0 ok, 1 warning, 2 full alarm. Only 2 is an alarm.
 const at = (smoke, co = 0, heat = 0) => ({ smoke, co, heat });
 
-test('alarm bare ved full alarm, ikke ved varsel', () => {
+test('alarm only on full alarm, not on warning', () => {
   assert.equal(alarms(at(2)).smoke, true);
   assert.equal(alarms(at(1)).smoke, false);
   assert.equal(alarms(at(0)).smoke, false);
 });
 
-test('any samler de tre faretypene', () => {
+test('any combines the three hazard types', () => {
   assert.equal(alarms({ smoke: 0, co: 2, heat: 0 }).any, true);
   assert.equal(alarms({ smoke: 0, co: 0, heat: 0 }).any, false);
 });
 
-test('en enhet i alarm gjør hele huset til alarm', () => {
+test('one device in alarm puts the whole house in alarm', () => {
   const state = combinedAlarms([at(0), at(2), at(0)]);
   assert.equal(state.smoke, true);
   assert.equal(state.any, true);
 });
 
-test('alle rolige gir rolig', () => {
+test('all quiet gives quiet', () => {
   const state = combinedAlarms([at(0), at(0)]);
   assert.equal(state.smoke, false);
   assert.equal(state.any, false);
 });
 
-// Det farligste tilfellet: én ulende varsler og én vi ikke har hørt fra skal
-// ikke bli «rolig» og stanse flowen som håndterer brannen.
-test('ukjent ved siden av en alarm er fortsatt alarm', () => {
+// The most dangerous case: one wailing detector and one we have not heard from
+// must not become "quiet" and stop the flow that handles the fire.
+test('unknown next to an alarm is still an alarm', () => {
   const state = combinedAlarms([at(2), at(null)]);
   assert.equal(state.smoke, true);
 });
 
-// Og motsatt: uten alarm, men med et hull i dataene, vet vi ikke om det er
-// rolig. Bare et sikkert «rolig» har lov til å utløse friskmeldingen.
-test('ukjent uten alarm gir ukjent, ikke rolig', () => {
+// And the reverse: with no alarm but a hole in the data, we do not know whether
+// it is quiet. Only a certain "quiet" may trigger the all-clear.
+test('unknown without an alarm gives unknown, not quiet', () => {
   const state = combinedAlarms([at(0), at(null)]);
   assert.equal(state.smoke, null);
 });
 
-// Ingen enheter er mangel på data, ikke bevis på at det ikke brenner. Uten
-// dette ville en omstart eller en ny innlogging sett ut som at alarmen ga seg.
-test('tom liste gir ukjent, ikke rolig', () => {
+// No devices is a lack of data, not proof that nothing is burning. Without
+// this a restart or a new sign-in would look like the alarm had ceased.
+test('an empty list gives unknown, not quiet', () => {
   const state = combinedAlarms([]);
   assert.equal(state.smoke, null);
   assert.equal(state.any, null);

@@ -10,7 +10,7 @@ const {
   WIRED_HALLWAY, BATTERY_KITCHEN, BATTERY_OFFICE, withStatus,
 } = require('./fixtures');
 
-test('leser identitet og revisjon fra en ekte bøtte', () => {
+test('reads identity and revision from a real bucket', () => {
   const state = parseTopaz(WIRED_HALLWAY);
 
   assert.strictEqual(state.id, '06CA01AC00000001');
@@ -21,26 +21,26 @@ test('leser identitet og revisjon fra en ekte bøtte', () => {
   assert.strictEqual(state.model, 'Topaz-2.7');
 });
 
-test('negativ revisjon er gyldig', () => {
-  // Kontor sto med -14474. Revisjonen er en teller Nest ruller rundt, ikke et
-  // antall, så en fortegnssjekk her ville stilnet enheten permanent.
+test('a negative revision is valid', () => {
+  // The office one (Kontor) had -14474. The revision is a counter Nest rolls around, not a
+  // count, so a sign check here would silence the device permanently.
   const state = parseTopaz(BATTERY_OFFICE);
   assert.strictEqual(state.revision, -14474);
 });
 
-test('manglende description gir null, ikke tom streng', () => {
-  // Driveren faller tilbake til rommets navn når dette er null. En tom streng
-  // ville blitt et enhetsnavn uten tegn.
+test('a missing description gives null, not an empty string', () => {
+  // The driver falls back to the room name when this is null. An empty string
+  // would become a device name with no characters.
   assert.strictEqual(parseTopaz(BATTERY_OFFICE).name, null);
 });
 
-test('skiller nettdrift fra batteridrift', () => {
+test('tells wired power from battery power', () => {
   assert.strictEqual(parseTopaz(WIRED_HALLWAY).wired, true);
   assert.strictEqual(parseTopaz(BATTERY_KITCHEN).wired, false);
   assert.strictEqual(parseTopaz(BATTERY_OFFICE).wired, false);
 });
 
-test('alt i orden gir ingen alarmer', () => {
+test('all well gives no alarms', () => {
   const caps = toCapabilities(parseTopaz(WIRED_HALLWAY));
 
   assert.strictEqual(caps.alarm_smoke, false);
@@ -50,21 +50,21 @@ test('alt i orden gir ingen alarmer', () => {
   assert.strictEqual(caps.alarm_tamper, false);
 });
 
-test('full alarm slår ut, varsel gjør det ikke', () => {
+test('a full alarm trips, a warning does not', () => {
   const emergency = toCapabilities(parseTopaz(
     withStatus(BATTERY_KITCHEN, { smoke_status: STATUS_EMERGENCY }),
   ));
   assert.strictEqual(emergency.alarm_smoke, true);
 
-  // Dette er hele grunnen til å skille nivåene: et «heads up» skal ikke låse
-  // opp inngangsdøren.
+  // This is the whole reason to separate the levels: a "heads up" must not unlock
+  // the front door.
   const warning = toCapabilities(parseTopaz(
     withStatus(BATTERY_KITCHEN, { smoke_status: STATUS_WARNING }),
   ));
   assert.strictEqual(warning.alarm_smoke, false);
 });
 
-test('varselflagget dekker både varsel og alarm', () => {
+test('the warning flag covers both warning and alarm', () => {
   const warned = warnings(parseTopaz(withStatus(BATTERY_KITCHEN, { co_status: STATUS_WARNING })));
   assert.strictEqual(warned.co, true);
   assert.strictEqual(warned.smoke, false);
@@ -73,10 +73,10 @@ test('varselflagget dekker både varsel og alarm', () => {
   assert.strictEqual(alarmed.co, true);
 });
 
-test('ukjent varselnivå er ukjent, ikke rolig', () => {
-  // Enheten som lytter bruker dette til å avgjøre om noe endret seg. Ville
-  // null blitt lest som «rolig», ville neste ekte varsel sett ut som en
-  // overgang som allerede hadde skjedd — eller motsatt, blitt stilt.
+test('an unknown warning level is unknown, not quiet', () => {
+  // The listening device uses this to decide whether something changed. If
+  // null were read as "quiet", the next real warning would look like a
+  // transition that had already happened, or the reverse, be silenced.
   const unknown = warnings(parseTopaz({}));
 
   assert.strictEqual(unknown.smoke, null);
@@ -84,7 +84,7 @@ test('ukjent varselnivå er ukjent, ikke rolig', () => {
   assert.strictEqual(unknown.heat, null);
 });
 
-test('CO og varme mappes hver for seg', () => {
+test('CO and heat are mapped separately', () => {
   const caps = toCapabilities(parseTopaz(
     withStatus(BATTERY_KITCHEN, { co_status: STATUS_EMERGENCY, heat_status: STATUS_EMERGENCY }),
   ));
@@ -94,8 +94,8 @@ test('CO og varme mappes hver for seg', () => {
   assert.strictEqual(caps.alarm_smoke, false);
 });
 
-test('batterivarsel følger Nests helsevurdering, ikke spenningen', () => {
-  // Kontor har lavest spenning av alle sju, men Nest melder den frisk.
+test("the battery warning follows Nest's health assessment, not the voltage", () => {
+  // Kontor (the office) has the lowest voltage of all seven, but Nest reports it healthy.
   const healthy = toCapabilities(parseTopaz(BATTERY_OFFICE));
   assert.strictEqual(healthy.alarm_battery, false);
   assert.strictEqual(healthy.measure_voltage, 5.031);
@@ -106,29 +106,29 @@ test('batterivarsel følger Nests helsevurdering, ikke spenningen', () => {
   assert.strictEqual(failing.alarm_battery, true);
 });
 
-test('spenning oppgis i volt', () => {
+test('voltage is given in volts', () => {
   assert.strictEqual(toCapabilities(parseTopaz(WIRED_HALLWAY)).measure_voltage, 5.257);
   assert.strictEqual(toCapabilities(parseTopaz(BATTERY_KITCHEN)).measure_voltage, 5.187);
 });
 
-test('Hjemme/Borte er ikke en topaz-capability', () => {
-  // presence settes fra structure.away i device.js, ikke per varsler her.
-  // Hverken home_away_input eller auto_away skal lenger produsere flisen.
+test('Home/Away is not a topaz capability', () => {
+  // presence is set from structure.away in device.js, not per detector here.
+  // Neither home_away_input nor auto_away should produce the tile any more.
   assert.ok(!('presence' in toCapabilities(parseTopaz(WIRED_HALLWAY))));
   assert.ok(!('presence' in toCapabilities(parseTopaz(withStatus(WIRED_HALLWAY, { home_away_input: true })))));
   assert.ok(!('presence' in toCapabilities(parseTopaz(withStatus(WIRED_HALLWAY, { auto_away: false })))));
 });
 
-test('wired skiller nettdrevne fra batteridrevne, for å gate Hjemme-flisen', () => {
-  // device.js gir bare nettdrevne varslere presence-flisen, siden Nest bare
-  // bruker dem i Home/Away-avgjørelsen.
+test('wired tells mains detectors from battery ones, to gate the Home tile', () => {
+  // device.js only gives wired detectors the presence tile, since Nest only
+  // uses them in the Home/Away decision.
   assert.strictEqual(parseTopaz(WIRED_HALLWAY).wired, true);
   assert.strictEqual(parseTopaz(BATTERY_KITCHEN).wired, false);
 });
 
-test('manuell test slår ut mens den pågår', () => {
-  // Nest har ikke noe «tester nå»-flagg. En test som er startet, men ikke
-  // avsluttet, har start etter slutt.
+test('a manual test trips while it is running', () => {
+  // Nest has no "testing now" flag. A test that has started but not
+  // finished has a start after its end.
   const running = parseTopaz(withStatus(WIRED_HALLWAY, {
     latest_manual_test_start_utc_secs: 1785605700,
     latest_manual_test_end_utc_secs: 1785605613,
@@ -137,15 +137,15 @@ test('manuell test slår ut mens den pågår', () => {
   assert.strictEqual(toCapabilities(running).alarm_manual_test, true);
 });
 
-test('fullført test slår ikke ut', () => {
+test('a completed test does not trip', () => {
   const done = parseTopaz(WIRED_HALLWAY);
   assert.strictEqual(done.manualTestActive, false);
   assert.strictEqual(toCapabilities(done).alarm_manual_test, false);
 });
 
-test('avbrutt test teller som ferdig', () => {
-  // Utenfor Kontor sto slik: start og slutt like, cancelled true. Uten
-  // likhetstilfellet ville den enheten stått i evig testmodus.
+test('a cancelled test counts as finished', () => {
+  // The one outside the office (Utenfor Kontor) was like this: start and end equal,
+  // cancelled true. Without the equality case that device would be stuck in test mode.
   const cancelled = parseTopaz(withStatus(WIRED_HALLWAY, {
     latest_manual_test_start_utc_secs: 1785672925,
     latest_manual_test_end_utc_secs: 1785672925,
@@ -155,24 +155,24 @@ test('avbrutt test teller som ferdig', () => {
   assert.strictEqual(cancelled.lastManualTestCancelled, true);
 });
 
-test('manglende testfelter gir ukjent, ikke «ingen test»', () => {
-  // Kontor-bøtta har ingen av feltene i det hele tatt. Da vet vi ikke om en
-  // test pågår, og capabilityen skal utelates så forrige verdi blir stående.
+test('missing test fields give unknown, not "no test"', () => {
+  // The Kontor bucket has none of the fields at all. Then we do not know whether a
+  // test is running, and the capability must be left out so the previous value stays.
   assert.strictEqual(parseTopaz(BATTERY_OFFICE).manualTestActive, null);
   assert.ok(!('alarm_manual_test' in toCapabilities(parseTopaz({}))));
 });
 
-test('fjernet fra braketten gir sabotasjealarm', () => {
+test('removed from the mounting plate gives a tamper alarm', () => {
   const caps = toCapabilities(parseTopaz(
     withStatus(WIRED_HALLWAY, { removed_from_base: true }),
   ));
   assert.strictEqual(caps.alarm_tamper, true);
 });
 
-test('selvtest uten data er ukjent, ikke bestått', () => {
-  // En tom payload meldte tidligere «alt i orden» på alle fem, fordi
-  // `undefined !== false` er sant. Det er samme klasse feil som å melde
-  // «ingen røyk» når vi ikke vet.
+test('a self-test without data is unknown, not passed', () => {
+  // An empty payload used to report "all well" on all five, because
+  // `undefined !== false` is true. It is the same class of bug as reporting
+  // "no smoke" when we do not know.
   const { checks } = parseTopaz({});
 
   assert.strictEqual(checks.sensors, null);
@@ -182,7 +182,7 @@ test('selvtest uten data er ukjent, ikke bestått', () => {
   assert.strictEqual(checks.wifi, null);
 });
 
-test('selvtest med data melder bestått og feilet riktig', () => {
+test('a self-test with data reports passed and failed correctly', () => {
   const ok = parseTopaz(WIRED_HALLWAY).checks;
   assert.strictEqual(ok.sensors, true);
   assert.strictEqual(ok.alarm, true);
@@ -197,16 +197,16 @@ test('selvtest med data melder bestått og feilet riktig', () => {
   assert.strictEqual(bad.sensors, true);
 });
 
-test('komponenthelse ignorerer sensorer modellen ikke har', () => {
-  // component_heat_test_passed og component_us_test_passed står false på alle
-  // sju enhetene. Tas de med, meldes hele huset defekt.
+test('component health ignores sensors the model does not have', () => {
+  // component_heat_test_passed and component_us_test_passed are false on all
+  // seven devices. Include them, and the whole house is reported defective.
   assert.strictEqual(parseTopaz(WIRED_HALLWAY).componentsHealthy, true);
 
   const broken = parseTopaz(withStatus(WIRED_HALLWAY, { component_smoke_test_passed: false }));
   assert.strictEqual(broken.componentsHealthy, false);
 });
 
-test('datoer tolkes som sekunder, ikke millisekunder', () => {
+test('dates are read as seconds, not milliseconds', () => {
   const state = parseTopaz(WIRED_HALLWAY);
 
   assert.strictEqual(state.replaceBy.slice(0, 4), '2027');
@@ -214,7 +214,7 @@ test('datoer tolkes som sekunder, ikke millisekunder', () => {
   assert.strictEqual(parseTopaz(BATTERY_KITCHEN).replaceBy.slice(0, 4), '2032');
 });
 
-test('felt som mangler gir null i stedet for å kaste', () => {
+test('missing fields give null instead of throwing', () => {
   const state = parseTopaz({});
 
   assert.strictEqual(state.id, null);
@@ -222,27 +222,27 @@ test('felt som mangler gir null i stedet for å kaste', () => {
   assert.strictEqual(state.replaceBy, null);
 });
 
-// Dette er den viktigste regelen i hele appen. En tom eller ufullstendig
-// payload må aldri kunne skrive «ingen alarm» til Homey — da ville et hull i
-// dataene sett ut som et trygt hus.
-test('ukjent farestatus skrives ikke som «ingen alarm»', () => {
+// This is the most important rule in the whole app. An empty or incomplete
+// payload must never be able to write "no alarm" to Homey: a hole in the
+// data would then look like a safe house.
+test('unknown hazard status is not written as "no alarm"', () => {
   for (const caps of [
     toCapabilities(parseTopaz({})),
     toCapabilities(parseTopaz({ value: {} })),
     toCapabilities(parseTopaz({ value: { smoke_status: null, co_status: undefined } })),
     toCapabilities(parseTopaz({ value: { smoke_status: 'n/a' } })),
   ]) {
-    assert.ok(!('alarm_smoke' in caps), 'alarm_smoke skal utelates');
-    assert.ok(!('alarm_co' in caps), 'alarm_co skal utelates');
-    assert.ok(!('alarm_heat' in caps), 'alarm_heat skal utelates');
-    assert.ok(!('alarm_battery' in caps), 'alarm_battery skal utelates');
-    assert.ok(!('alarm_tamper' in caps), 'alarm_tamper skal utelates');
+    assert.ok(!('alarm_smoke' in caps), 'alarm_smoke must be left out');
+    assert.ok(!('alarm_co' in caps), 'alarm_co must be left out');
+    assert.ok(!('alarm_heat' in caps), 'alarm_heat must be left out');
+    assert.ok(!('alarm_battery' in caps), 'alarm_battery must be left out');
+    assert.ok(!('alarm_tamper' in caps), 'alarm_tamper must be left out');
   }
 });
 
-test('en delvis payload rører bare det den faktisk sier noe om', () => {
-  // Nest sender bare det som er endret. Kommer det en bøtte med røykstatus og
-  // ingenting annet, skal CO og varme stå urørt i stedet for å nullstilles.
+test('a partial payload only touches what it actually says something about', () => {
+  // Nest only sends what has changed. If a bucket arrives with smoke status and
+  // nothing else, CO and heat must be left untouched instead of being reset.
   const caps = toCapabilities(parseTopaz({ value: { smoke_status: STATUS_EMERGENCY } }));
 
   assert.strictEqual(caps.alarm_smoke, true);
@@ -250,8 +250,8 @@ test('en delvis payload rører bare det den faktisk sier noe om', () => {
   assert.ok(!('alarm_heat' in caps));
 });
 
-test('kjent rolig tilstand skrives som usant', () => {
-  // Motstykket: når Nest faktisk sier 0, skal det stå false og ikke utelates.
+test('a known quiet state is written as false', () => {
+  // The counterpart: when Nest actually says 0, it must be false and not left out.
   const caps = toCapabilities(parseTopaz(WIRED_HALLWAY));
 
   assert.strictEqual(caps.alarm_smoke, false);
@@ -259,7 +259,7 @@ test('kjent rolig tilstand skrives som usant', () => {
   assert.strictEqual(caps.alarm_heat, false);
 });
 
-test('tom bøtte gir ingen spenning i stedet for null volt', () => {
-  // measure_voltage 0 ville tegnet et fall til bunns i Insights.
+test('an empty bucket gives no voltage instead of zero volts', () => {
+  // measure_voltage 0 would draw a drop to the bottom in Insights.
   assert.ok(!('measure_voltage' in toCapabilities(parseTopaz({}))));
 });

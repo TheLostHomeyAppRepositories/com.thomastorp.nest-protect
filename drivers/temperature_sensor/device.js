@@ -4,9 +4,9 @@ const Homey = require('homey');
 const { isStale } = require('../../lib/kryptonite');
 const { formatWhen } = require('../../lib/locale');
 
-// Hvor ofte sensoren sjekker om målingen har blitt for gammel. Nest sier ikke
-// fra når en sensor dør, så uten egen sjekk ville en sensor med flatt batteri
-// stått tilgjengelig med en frossen temperatur for alltid.
+// How often the sensor checks whether the measurement has become too old. Nest
+// does not say when a sensor dies, so without a check of its own a sensor with a
+// flat battery would stay available with a frozen temperature forever.
 const STALE_CHECK_MS = 10 * 60 * 1000;
 
 class TemperatureSensorDevice extends Homey.Device {
@@ -14,13 +14,13 @@ class TemperatureSensorDevice extends Homey.Device {
     this._id = String(this.getData().id);
     this._state = null;
     this._connected = true;
-    // Om sensoren sist ble vurdert som stille. null = ikke vurdert ennå, så
-    // første vurdering etter oppstart blir et utgangspunkt og ikke en overgang.
-    // Uten det ville en sensor som allerede var død, fyrt «sluttet å
-    // rapportere» ved hver omstart av appen.
+    // Whether the sensor was last judged silent. null = not judged yet, so the first
+    // judgement after startup becomes a starting point and not a transition. Without
+    // that a sensor that was already dead would fire "stopped reporting" at every
+    // restart of the app.
     this._stale = null;
 
-    // I kø, som for varslerne: to tette oppdateringer skal ikke overlappe.
+    // Queued, as for the alarms: two close updates must not overlap.
     this._chain = Promise.resolve();
     this._onSensors = (sensors) => {
       this._chain = this._chain
@@ -30,9 +30,9 @@ class TemperatureSensorDevice extends Homey.Device {
 
     this._onConnection = (connected) => {
       this._connected = connected;
-      // Ingen kort herfra. Rett etter et langt brudd er målingen vi har gammel
-      // fordi vi ikke har hørt fra Nest, ikke fordi sensoren er død. Ny data
-      // eller neste timersjekk avgjør det.
+      // No cards from here. Right after a long outage the measurement we have is old
+      // because we have not heard from Nest, not because the sensor is dead. New data or
+      // the next timer check settles it.
       this._chain = this._chain
         .then(() => this._refreshAvailability({ fire: false }))
         .catch((error) => this.error('Could not update availability', error));
@@ -47,7 +47,7 @@ class TemperatureSensorDevice extends Homey.Device {
         .catch((error) => this.error('Could not check staleness', error));
     }, STALE_CHECK_MS);
 
-    // Appen kan ha hentet data, eller mistet forbindelsen, før enheten startet.
+    // The app may have fetched data, or lost the connection, before the device started.
     if (this.homey.app.devicesOnline() === false) this._connected = false;
     const known = this.homey.app.sensors();
     if (known.size > 0) this._onSensors(known);
@@ -70,7 +70,7 @@ class TemperatureSensorDevice extends Homey.Device {
     const entry = sensors.get(this._id);
 
     if (!entry) {
-      // Borte fra kontoen. Utilgjengelig, ikke slettet, så flowene består.
+      // Gone from the account. Unavailable, not deleted, so the flows remain.
       this._state = null;
       await this.setUnavailable(this.homey.__('error.deviceGone'));
       return;
@@ -79,7 +79,7 @@ class TemperatureSensorDevice extends Homey.Device {
     this._state = entry.state;
     const { temperature, battery } = entry.state;
 
-    // Ukjent betyr urørt. En manglende verdi skal ikke bli null grader.
+    // Unknown means untouched. A missing value must not become zero degrees.
     if (temperature !== null) {
       await this.setCapabilityValue('measure_temperature', temperature)
         .catch((error) => this.error('Could not set measure_temperature', error));
@@ -93,8 +93,8 @@ class TemperatureSensorDevice extends Homey.Device {
     await this._refreshAvailability();
   }
 
-  // Tilgjengelig bare når forbindelsen er oppe, sensoren finnes, og målingen
-  // ikke er for gammel. Kalles både ved ny data og fra timeren.
+  // Available only when the connection is up, the sensor exists, and the measurement
+  // is not too old. Called both on new data and from the timer.
   async _refreshAvailability({ fire = true } = {}) {
     if (!this._connected) {
       await this.setUnavailable(this.homey.__('error.disconnected'));
@@ -104,9 +104,9 @@ class TemperatureSensorDevice extends Homey.Device {
 
     const stale = isStale(this._state) === true;
     const before = this._stale;
-    // Etter et brudd huskes ikke vurderingen. Ellers ville en gammel måling
-    // rett etter bruddet blitt utgangspunktet, og neste ferske måling hadde
-    // fyrt «rapporterer igjen» for en sensor som aldri sluttet.
+    // After an outage the judgement is not remembered. Otherwise an old measurement
+    // right after the outage would become the starting point, and the next fresh one
+    // would have fired "reporting again" for a sensor that never stopped.
     if (fire) this._stale = stale;
 
     if (stale) {
@@ -120,8 +120,8 @@ class TemperatureSensorDevice extends Homey.Device {
     await this.setAvailable();
   }
 
-  // Svaret betingelseskortet gir. Ukjent rapporttid regnes som rapporterer,
-  // som i isStale: et felt Nest ikke sender, skal ikke gjøre alle sensorer døde.
+  // The answer the condition card gives. An unknown report time counts as reporting,
+  // as in isStale: a field Nest does not send must not make every sensor dead.
   isReporting() {
     return Boolean(this._state) && isStale(this._state) !== true;
   }

@@ -6,7 +6,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DATE_LOCALES, dateLocale, formatWhen } = require('../lib/locale');
 
-// Språkene Homey selv har brukergrensesnitt på.
+// The languages Homey itself has a user interface in.
 const HOMEY_LANGUAGES = ['en', 'nl', 'de', 'fr', 'it', 'sv', 'no', 'es', 'da', 'ru', 'pl', 'ko', 'ar'];
 const ROOT = path.join(__dirname, '..');
 const read = (file) => JSON.parse(fs.readFileSync(path.join(ROOT, file), 'utf8'));

@@ -4,10 +4,10 @@ node_modules/
 env.json
 *.log
 
-# Google-øktcookien hører aldri hjemme i repoet.
+# The Google session cookie never belongs in the repo.
 credentials.txt
 lib/credentials.js
 
-# Chrome-utvidelsens opplastingspakke bygges ved behov
+# The Chrome extension upload package is built when needed
 browser-extension/*.zip
 browser-extension/dist/
