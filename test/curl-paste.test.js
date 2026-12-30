@@ -79,14 +79,14 @@ test('Firefox "Copy as cURL" for Windows gives both values', () => {
 });
 
 // From home.google.com: the GetHomeGraph call, copied as cURL (Windows) from
-// Firefox. The shape is like a real capture 13.12.2026, with made-up values.
+// Firefox. The shape is the one the browser gives, with made-up values.
 const API_KEY = `AIza${'k'.repeat(35)}`;
 const GOOGLE_COOKIE = 'SID=g.a000s; __Secure-3PSID=g.a000p3; SAPISID=sap/x; __Secure-1PAPISID=sap/x; __Secure-3PAPISID=sap/x';
 const GOOGLE_CURL = 'curl.exe ^"https://googlehomefoyer-pa.clients6.google.com/^$rpc/google.internal.home.foyer.v1.StructuresService/GetHomeGraph^" ^\n'
   + '  --compressed ^\n  -X POST ^\n'
   + '  -H ^"X-Server-Token: CAMSEhUJ^" ^\n'
   + `  -H ^"X-Goog-Api-Key: ${API_KEY}^" ^\n`
-  + '  -H ^"Authorization: SAPISIDHASH 1797178964_abc SAPISID1PHASH 1797178964_abc^" ^\n'
+  + '  -H ^"Authorization: SAPISIDHASH 1700000000_abc SAPISID1PHASH 1700000000_abc^" ^\n'
   + `  -H ^"Cookie: ${GOOGLE_COOKIE}^" ^\n`
   + '  --data-raw ^"^[null,null^]^"';
 

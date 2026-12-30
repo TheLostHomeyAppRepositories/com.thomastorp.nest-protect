@@ -10,22 +10,22 @@ const {
   WIRED_HALLWAY, BATTERY_KITCHEN, BATTERY_OFFICE, withStatus,
 } = require('./fixtures');
 
-test('reads identity and revision from a real bucket', () => {
+test('reads identity and revision from a bucket', () => {
   const state = parseTopaz(WIRED_HALLWAY);
 
   assert.strictEqual(state.id, '06CA01AC00000001');
   assert.strictEqual(state.objectKey, 'topaz.18B4300000000001');
-  assert.strictEqual(state.revision, 644);
-  assert.strictEqual(state.timestamp, 1786829886456);
-  assert.strictEqual(state.name, 'Utenfor Soverom');
+  assert.strictEqual(state.revision, 612);
+  assert.strictEqual(state.timestamp, 1786400000000);
+  assert.strictEqual(state.name, 'Upstairs');
   assert.strictEqual(state.model, 'Topaz-2.7');
 });
 
 test('a negative revision is valid', () => {
-  // The office one (Kontor) had -14474. The revision is a counter Nest rolls around, not a
+  // The office bucket has -13206. The revision is a counter Nest rolls around, not a
   // count, so a sign check here would silence the device permanently.
   const state = parseTopaz(BATTERY_OFFICE);
-  assert.strictEqual(state.revision, -14474);
+  assert.strictEqual(state.revision, -13206);
 });
 
 test('a missing description gives null, not an empty string', () => {
@@ -95,10 +95,10 @@ test('CO and heat are mapped separately', () => {
 });
 
 test("the battery warning follows Nest's health assessment, not the voltage", () => {
-  // Kontor (the office) has the lowest voltage of all seven, but Nest reports it healthy.
+  // The office bucket has the lowest voltage of the three, but Nest reports it healthy.
   const healthy = toCapabilities(parseTopaz(BATTERY_OFFICE));
   assert.strictEqual(healthy.alarm_battery, false);
-  assert.strictEqual(healthy.measure_voltage, 5.031);
+  assert.strictEqual(healthy.measure_voltage, 5.04);
 
   const failing = toCapabilities(parseTopaz(
     withStatus(BATTERY_OFFICE, { battery_health_state: 1 }),
@@ -107,8 +107,8 @@ test("the battery warning follows Nest's health assessment, not the voltage", ()
 });
 
 test('voltage is given in volts', () => {
-  assert.strictEqual(toCapabilities(parseTopaz(WIRED_HALLWAY)).measure_voltage, 5.257);
-  assert.strictEqual(toCapabilities(parseTopaz(BATTERY_KITCHEN)).measure_voltage, 5.187);
+  assert.strictEqual(toCapabilities(parseTopaz(WIRED_HALLWAY)).measure_voltage, 5.24);
+  assert.strictEqual(toCapabilities(parseTopaz(BATTERY_KITCHEN)).measure_voltage, 5.17);
 });
 
 test('Home/Away is not a topaz capability', () => {
@@ -130,8 +130,8 @@ test('a manual test trips while it is running', () => {
   // Nest has no "testing now" flag. A test that has started but not
   // finished has a start after its end.
   const running = parseTopaz(withStatus(WIRED_HALLWAY, {
-    latest_manual_test_start_utc_secs: 1785605700,
-    latest_manual_test_end_utc_secs: 1785605613,
+    latest_manual_test_start_utc_secs: 1786000100,
+    latest_manual_test_end_utc_secs: 1786000020,
   }));
   assert.strictEqual(running.manualTestActive, true);
   assert.strictEqual(toCapabilities(running).alarm_manual_test, true);
@@ -144,11 +144,11 @@ test('a completed test does not trip', () => {
 });
 
 test('a cancelled test counts as finished', () => {
-  // The one outside the office (Utenfor Kontor) was like this: start and end equal,
-  // cancelled true. Without the equality case that device would be stuck in test mode.
+  // A cancelled test has start and end equal, and cancelled true. Without the
+  // equality case the device would be stuck in test mode.
   const cancelled = parseTopaz(withStatus(WIRED_HALLWAY, {
-    latest_manual_test_start_utc_secs: 1785672925,
-    latest_manual_test_end_utc_secs: 1785672925,
+    latest_manual_test_start_utc_secs: 1786100000,
+    latest_manual_test_end_utc_secs: 1786100000,
     latest_manual_test_cancelled: true,
   }));
   assert.strictEqual(cancelled.manualTestActive, false);
@@ -156,7 +156,7 @@ test('a cancelled test counts as finished', () => {
 });
 
 test('missing test fields give unknown, not "no test"', () => {
-  // The Kontor bucket has none of the fields at all. Then we do not know whether a
+  // The office bucket has none of the fields at all. Then we do not know whether a
   // test is running, and the capability must be left out so the previous value stays.
   assert.strictEqual(parseTopaz(BATTERY_OFFICE).manualTestActive, null);
   assert.ok(!('alarm_manual_test' in toCapabilities(parseTopaz({}))));
@@ -198,8 +198,8 @@ test('a self-test with data reports passed and failed correctly', () => {
 });
 
 test('component health ignores sensors the model does not have', () => {
-  // component_heat_test_passed and component_us_test_passed are false on all
-  // seven devices. Include them, and the whole house is reported defective.
+  // component_heat_test_passed and component_us_test_passed are false on
+  // every model seen. Include them, and every device is reported defective.
   assert.strictEqual(parseTopaz(WIRED_HALLWAY).componentsHealthy, true);
 
   const broken = parseTopaz(withStatus(WIRED_HALLWAY, { component_smoke_test_passed: false }));

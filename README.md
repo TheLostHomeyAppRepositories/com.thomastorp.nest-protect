@@ -154,8 +154,8 @@ app takes that route, and does one thing with it: Protect, properly.
 npm test
 ```
 
-Tests run against real device payloads captured from live hardware, with
-identifiers anonymised. No network access required.
+Tests run against payloads in the format Nest sends, with made-up values. No
+network access required.
 
 Version history is in [.homeychangelog.json](.homeychangelog.json).
 

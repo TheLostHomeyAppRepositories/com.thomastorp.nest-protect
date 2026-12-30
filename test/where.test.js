@@ -10,9 +10,9 @@ const { WIRED_HALLWAY, BATTERY_OFFICE, WHERE_BUCKET } = require('./fixtures');
 test('builds a lookup from the where bucket', () => {
   const map = buildWhereMap([WHERE_BUCKET]);
 
-  assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000001'), 'Kontor');
+  assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000001'), 'Study');
   assert.strictEqual(map.get('00000000-0000-0000-0000-000100000002'), 'Hallway');
-  assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000002'), 'Teknisk rom');
+  assert.strictEqual(map.get('aaaaaaaa-0001-0001-0001-000000000002'), 'Utility Room');
 });
 
 test('buckets that are not where are skipped', () => {
@@ -28,27 +28,27 @@ test('room and custom name are combined', () => {
 
   assert.strictEqual(
     deviceLabel(state, map, whereIdOf(WIRED_HALLWAY)),
-    'Hallway (Utenfor Soverom)',
+    'Hallway (Upstairs)',
   );
 });
 
 test('a device without a custom name gets the room name', () => {
-  // This is the case for three of the seven. Before this lookup they were named
-  // after their serial number.
+  // This is the case when the room was picked from Nest's list. Before this lookup
+  // such devices were named after their serial number.
   const state = parseTopaz(BATTERY_OFFICE);
   const map = buildWhereMap([WHERE_BUCKET]);
 
   assert.strictEqual(state.name, null);
-  assert.strictEqual(deviceLabel(state, map, whereIdOf(BATTERY_OFFICE)), 'Kontor');
+  assert.strictEqual(deviceLabel(state, map, whereIdOf(BATTERY_OFFICE)), 'Study');
 });
 
 test('identical room and custom name is not repeated', () => {
   const map = buildWhereMap([WHERE_BUCKET]);
-  const state = { name: 'Kontor', id: 'X' };
+  const state = { name: 'Study', id: 'X' };
 
   assert.strictEqual(
     deviceLabel(state, map, 'aaaaaaaa-0001-0001-0001-000000000001'),
-    'Kontor',
+    'Study',
   );
 });
 

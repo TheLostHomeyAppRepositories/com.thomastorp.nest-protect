@@ -20,8 +20,8 @@ class ProtectDriver extends Homey.Driver {
   //
   // Homey offers Repair when the device is unavailable, which is exactly when the
   // cookie has expired. The credentials are app-global, so this restores all the
-  // alarms at once; the view says so, so nobody thinks they have to do it seven
-  // times.
+  // alarms at once; the view says so, so nobody thinks they have to do it once
+  // per alarm.
   async onRepair(session, device) {
     this.log(`Repair started from ${device.getName()}`);
 

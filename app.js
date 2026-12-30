@@ -119,8 +119,8 @@ const SETTING_DEVICE_KEYS = 'deviceKeys';
 
 class NestProtectApp extends Homey.App {
   async onInit() {
-    // One connection for the whole app. Seven devices each holding their own
-    // subscribe open would be seven times the load for the same answer.
+    // One connection for the whole app. Several devices each holding their own
+    // subscribe open would multiply the load for the same answer.
     this.protect = new EventEmitter();
     this.protect.setMaxListeners(0);
 
@@ -714,7 +714,7 @@ class NestProtectApp extends Homey.App {
     this.protect.emit('states', this._states);
   }
 
-  // "Any alarm" is evaluated here, not per device. Seven devices each having to
+  // "Any alarm" is evaluated here, not per device. Several devices each having to
   // agree on who was last out would require them to talk to each other; the app
   // already sees the whole house in one overview.
   _applyAnyAlarms() {

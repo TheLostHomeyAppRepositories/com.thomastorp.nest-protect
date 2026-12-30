@@ -18,7 +18,7 @@ const sensorBucket = (value = {}, key = 'kryptonite.18B430ABCDEF') => ({
   object_timestamp: NOW,
   value: {
     serial_number: '22AA01AC1234ABCD',
-    description: 'Soverom',
+    description: 'Loft',
     where_id: 'where-bedroom',
     model: 'T1',
     current_temperature: 21.4567,
@@ -36,7 +36,7 @@ test('reads temperature, battery and last report', () => {
   assert.equal(state.temperature, 21.46);
   assert.equal(state.battery, 87);
   assert.equal(state.lastUpdatedAt, '2026-12-10T11:55:00.000Z');
-  assert.equal(state.name, 'Soverom');
+  assert.equal(state.name, 'Loft');
 });
 
 test('without a serial number the object key is used as id', () => {
@@ -122,7 +122,7 @@ test('a sensor change publishes sensors, not detectors', async () => {
 
   assert.deepEqual(events, [['sensors', 1]]);
   const [entry] = app.sensors().values();
-  assert.equal(entry.label, 'Bedroom (Soverom)');
+  assert.equal(entry.label, 'Bedroom (Loft)');
   assert.equal(app.states().size, 0, 'the sensor must never end up among the detectors');
 });
 

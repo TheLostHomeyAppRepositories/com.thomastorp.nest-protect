@@ -25,7 +25,7 @@ test('a partial bucket does not remove fields we already knew', () => {
   const partial = {
     object_key: WIRED_HALLWAY.object_key,
     object_revision: 700,
-    object_timestamp: 1786829999999,
+    object_timestamp: 1786499999999,
     value: { battery_level: 5100 },
   };
 
@@ -43,7 +43,7 @@ test('a partial bucket can raise an alarm without touching the rest', () => {
   const partial = {
     object_key: WIRED_HALLWAY.object_key,
     object_revision: 701,
-    object_timestamp: 1786830000000,
+    object_timestamp: 1786500000000,
     value: { smoke_status: 2 },
   };
 

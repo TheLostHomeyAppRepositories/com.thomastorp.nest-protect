@@ -1,24 +1,23 @@
 'use strict';
 
-// Real topaz buckets, captured from a running Homey on 15 August 2026. Kept
-// verbatim as Nest delivered them, including fields we do not use: that way the
-// tests catch it if a future change suddenly starts reading something that
-// is not there on all models.
+// Topaz buckets in the shape Nest sends them, with made-up values. Fields we do
+// not use are included: that way the tests catch it if a future change suddenly
+// starts reading something that is not there on all models.
 //
-// The three were chosen because they cover the differences: a wired Topaz-2.7 with
-// motion sensing, a battery Topaz-2.33 without, and the one with the lowest voltage.
+// The three cover the differences: a wired Topaz-2.7 with motion sensing, a battery
+// Topaz-2.33 without, and one with a lower voltage and no name.
 
-// Wired. Note auto_away: true, that is, nobody present.
+// Wired, with auto_away set.
 const WIRED_HALLWAY = {
   object_key: 'topaz.18B4300000000001',
-  object_revision: 644,
-  object_timestamp: 1786829886456,
+  object_revision: 612,
+  object_timestamp: 1786400000000,
   value: {
     auto_away: true,
     auto_away_decision_time_secs: 600,
     home_away_input: false,
     battery_health_state: 0,
-    battery_level: 5257,
+    battery_level: 5240,
     capability_level: 2,
     co_status: 0,
     component_als_test_passed: true,
@@ -33,18 +32,18 @@ const WIRED_HALLWAY = {
     component_temp_test_passed: true,
     component_us_test_passed: false,
     component_wifi_test_passed: true,
-    description: 'Utenfor Soverom',
+    description: 'Upstairs',
     device_locale: 'nb_NO',
     heat_status: 0,
     hushed_state: false,
-    last_audio_self_test_end_utc_secs: 1785070104,
+    last_audio_self_test_end_utc_secs: 1785500000,
     latest_manual_test_cancelled: false,
-    latest_manual_test_end_utc_secs: 1785605613,
-    latest_manual_test_start_utc_secs: 1785605597,
+    latest_manual_test_end_utc_secs: 1786000020,
+    latest_manual_test_start_utc_secs: 1786000000,
     line_power_present: true,
     model: 'Topaz-2.7',
     removed_from_base: false,
-    replace_by_date_utc_secs: 1815289200,
+    replace_by_date_utc_secs: 1821855600,
     serial_number: '06CA01AC00000001',
     smoke_status: 0,
     software_version: '5.0rc38',
@@ -59,14 +58,14 @@ const WIRED_HALLWAY = {
 // Battery powered. line_power_present is false even though the device is healthy.
 const BATTERY_KITCHEN = {
   object_key: 'topaz.18B4300000000002',
-  object_revision: 24721,
-  object_timestamp: 1786813131219,
+  object_revision: 23894,
+  object_timestamp: 1786390000000,
   value: {
     auto_away: true,
     auto_away_decision_time_secs: 600,
     home_away_input: false,
     battery_health_state: 0,
-    battery_level: 5187,
+    battery_level: 5170,
     capability_level: 2,
     co_status: 0,
     component_als_test_passed: true,
@@ -81,18 +80,18 @@ const BATTERY_KITCHEN = {
     component_temp_test_passed: true,
     component_us_test_passed: false,
     component_wifi_test_passed: true,
-    description: 'Matbod',
+    description: 'Pantry',
     device_locale: 'nb_NO',
     heat_status: 0,
     hushed_state: false,
-    last_audio_self_test_end_utc_secs: 1785070108,
+    last_audio_self_test_end_utc_secs: 1785500007,
     latest_manual_test_cancelled: false,
-    latest_manual_test_end_utc_secs: 1785605621,
-    latest_manual_test_start_utc_secs: 1785605598,
+    latest_manual_test_end_utc_secs: 1786000031,
+    latest_manual_test_start_utc_secs: 1786000003,
     line_power_present: false,
     model: 'Topaz-2.33',
     removed_from_base: false,
-    replace_by_date_utc_secs: 1976857200,
+    replace_by_date_utc_secs: 1979881200,
     serial_number: '06AA01AC00000002',
     smoke_status: 0,
     software_version: '5.0rc38',
@@ -104,16 +103,16 @@ const BATTERY_KITCHEN = {
   },
 };
 
-// Lowest voltage of the seven, and without `description`: Nest leaves the name empty
+// Lowest voltage of the three, and without `description`: Nest leaves the name empty
 // when the room is picked from the built-in list instead of typed in.
 const BATTERY_OFFICE = {
   object_key: 'topaz.18B4300000000003',
-  object_revision: -14474,
-  object_timestamp: 1786714949207,
+  object_revision: -13206,
+  object_timestamp: 1786300000000,
   value: {
     auto_away: true,
     battery_health_state: 0,
-    battery_level: 5031,
+    battery_level: 5040,
     co_status: 0,
     component_co_test_passed: true,
     component_smoke_test_passed: true,
@@ -132,22 +131,21 @@ const BATTERY_OFFICE = {
   },
 };
 
-// The room names, taken verbatim from the where bucket of a test installation. Note the
-// mix: rooms the owner created are Norwegian, Nest's built-in ones are English. The
-// structure bucket is deliberately left out: it contains address and coordinates.
+// Made-up room names in the shape of the where bucket, mixing custom and built-in
+// rooms. There is no structure bucket here: it contains address and coordinates.
 const WHERE_BUCKET = {
   object_key: 'where.11111111-2222-3333-4444-555555555555',
   object_revision: 12,
-  object_timestamp: 1786829886456,
+  object_timestamp: 1786400000000,
   value: {
     wheres: [
-      { name: 'Inngangsdør', where_id: 'aaaaaaaa-0001-0001-0001-000000000004' },
-      { name: 'Teknisk rom', where_id: 'aaaaaaaa-0001-0001-0001-000000000002' },
-      { name: 'Matbod', where_id: 'aaaaaaaa-0001-0001-0001-000000000003' },
-      { name: 'Kontor', where_id: 'aaaaaaaa-0001-0001-0001-000000000001' },
-      { name: 'Stue & Kjøkken', where_id: 'aaaaaaaa-0001-0001-0001-000000000005' },
-      { name: 'Garasje', where_id: 'aaaaaaaa-0001-0001-0001-000000000006' },
-      { name: 'Soverom', where_id: 'aaaaaaaa-0001-0001-0001-000000000007' },
+      { name: 'Front Door', where_id: 'aaaaaaaa-0001-0001-0001-000000000004' },
+      { name: 'Utility Room', where_id: 'aaaaaaaa-0001-0001-0001-000000000002' },
+      { name: 'Pantry', where_id: 'aaaaaaaa-0001-0001-0001-000000000003' },
+      { name: 'Study', where_id: 'aaaaaaaa-0001-0001-0001-000000000001' },
+      { name: 'Family Room', where_id: 'aaaaaaaa-0001-0001-0001-000000000005' },
+      { name: 'Workshop', where_id: 'aaaaaaaa-0001-0001-0001-000000000006' },
+      { name: 'Loft', where_id: 'aaaaaaaa-0001-0001-0001-000000000007' },
       { name: 'Entryway', where_id: '00000000-0000-0000-0000-000100000000' },
       { name: 'Basement', where_id: '00000000-0000-0000-0000-000100000001' },
       { name: 'Hallway', where_id: '00000000-0000-0000-0000-000100000002' },
@@ -158,9 +156,8 @@ const WHERE_BUCKET = {
   },
 };
 
-// None of the seven devices has ever been in alarm while we have been logging, so
-// the alarm states have to be constructed. We only change the status field and leave
-// the rest of the bucket: that is exactly what Nest does when there is a fire.
+// The alarm states are constructed from the quiet buckets. We only change the status
+// field and leave the rest of the bucket: that is what Nest does when there is a fire.
 function withStatus(bucket, changes) {
   return {
     ...bucket,

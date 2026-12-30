@@ -14,8 +14,7 @@ const { isProtect, deviceKey, foyerState } = require('../lib/foyer-protect');
 const { toCapabilities, alarms, STATUS_EMERGENCY } = require('../lib/topaz');
 
 // The responses are built here field by field from foyer.proto. The shape is the same as
-// a real GetHomeGraph and GetTraits against an account with seven Protects gave on
-// 12.12.2026, but without real names, ids or address.
+// a GetHomeGraph and GetTraits response, with made-up names and ids.
 
 const s = wire.encodeString;
 const m = wire.encodeMessage;
@@ -33,7 +32,7 @@ const structField = (name, value) => m(1, [
 ]);
 
 const protectDevice = ({
-  uuid, name, phx, wired = false, expiry = '1976857200',
+  uuid, name, phx, wired = false, expiry = '1979881200',
 }) => [
   m(1, [s(1, uuid), m(2, [s(1, 'nest-home-assistant-prod'), s(2, `z.2.2.${uuid}`)])]),
   s(4, name),
@@ -50,19 +49,19 @@ const protectDevice = ({
 // A Homey device shared with Google: same type family, but not Nest.
 const sharedHomeyDevice = [
   m(1, [s(1, 'homey-1'), m(2, [s(1, 'athom-cloud-assistant-devices'), s(2, 'abc')])]),
-  s(4, 'Stuesensor'),
+  s(4, 'Shared sensor'),
   s(6, 'action.devices.types.SENSOR'),
 ];
 
 const graph = Buffer.concat([
   m(2, [
     s(1, 'home-1'),
-    s(2, 'Hjemme'),
+    s(2, 'Home'),
     m(7, protectDevice({ uuid: 'p-hall', name: 'Hallway', phx: '18B4300000000001', wired: true })),
-    m(7, protectDevice({ uuid: 'p-kitchen', name: 'Matbod', phx: '18B4300000000002' })),
+    m(7, protectDevice({ uuid: 'p-kitchen', name: 'Pantry', phx: '18B4300000000002' })),
     m(7, sharedHomeyDevice),
     // The rooms only have references, not details.
-    m(6, [s(1, 'room-1'), s(3, 'Gang'), m(5, [m(1, [s(1, 'p-hall')])])]),
+    m(6, [s(1, 'room-1'), s(3, 'Hall'), m(5, [m(1, [s(1, 'p-hall')])])]),
   ]),
 ]);
 
@@ -83,7 +82,7 @@ const traitsFor = (uuid, opts = {}) => m(1, [
   m(1, [s(1, uuid)]),
   m(2, [s(1, 'charging'),
     m(2, [s(1, 'descriptiveCapacityRemaining'), m(2, [s(3, opts.battery || 'full')])]),
-    m(2, [s(1, 'capacityRemainingPercentage'), m(2, [double(2, 51)])])]),
+    m(2, [s(1, 'capacityRemainingPercentage'), m(2, [double(2, 80)])])]),
   m(2, [s(1, 'deviceStatus'), m(2, [s(1, 'online'), m(2, [v(4, 1)])])]),
   m(2, [s(1, 'sensorState'),
     sensorList(opts.smoke || 'no smoke detected', opts.co || 'no carbon monoxide detected')]),
@@ -123,7 +122,7 @@ test('device list: the Protects are found, the room comes from the room referenc
 
   const hall = protects.find((d) => d.uuid === 'p-hall');
   assert.equal(hall.name, 'Hallway', 'the nameless room reference must not wipe out the name');
-  assert.equal(hall.room, 'Gang');
+  assert.equal(hall.room, 'Hall');
   assert.equal(deviceKey(hall), '18B4300000000001');
   assert.deepEqual(hall.attributes.supportedEnergySources, ['WIRE', 'BATTERY']);
 });
@@ -133,7 +132,7 @@ test('device list: the Protects are found, the room comes from the room referenc
 test('the state: smoke, CO, battery and connectivity', () => {
   const traits = parseTraits(Buffer.concat([traitsFor('p-hall')]));
   const t = traits.get('p-hall');
-  assert.equal(t.charging.capacityRemainingPercentage, 51);
+  assert.equal(t.charging.capacityRemainingPercentage, 80);
   assert.equal(t.deviceStatus.online, true);
   assert.equal(t.sensorState.currentSensorStateData[0].currentSensorState, 'no smoke detected');
 });
@@ -146,7 +145,7 @@ test('Foyer state gives the same capabilities as home.nest.com where it knows so
 
   assert.equal(state.id, '06CA01AC00000001', 'same id as the Homey device, via the stored link');
   assert.equal(state.wired, true);
-  assert.equal(state.replaceBy, '2032-08-23T07:00:00.000Z');
+  assert.equal(state.replaceBy, '2032-09-27T07:00:00.000Z');
 
   const caps = toCapabilities(state);
   assert.deepEqual(caps, { alarm_smoke: false, alarm_co: false, alarm_battery: false });
@@ -335,8 +334,8 @@ test('when home.nest.com stops answering, the app switches to Google Home', asyn
 // ---- JSPB: the cookie route ----
 //
 // The same home and the same state as the binary fixtures above, written the way
-// clients6.google.com sends them: field n at position n-1. The shape is taken from a
-// real response 13.12.2026, without real names or ids.
+// clients6.google.com sends them: field n at position n-1. The names and
+// ids are made up.
 
 const at = (entries) => {
   const list = [];
@@ -348,7 +347,7 @@ const jStruct = (entries) => [entries.map(([name, value]) => [name,
   Array.isArray(value) ? at({ 6: [value.map(jText)] }) : jText(value)])];
 
 const jProtect = ({
-  uuid, name, phx, wired = false, expiry = '1976857200',
+  uuid, name, phx, wired = false, expiry = '1979881200',
 }) => at({
   1: [uuid, ['nest-home-assistant-prod', `z.2.2.${uuid}`]],
   4: name,
@@ -362,12 +361,12 @@ const jProtect = ({
 const jGraph = at({
   2: [at({
     1: 'home-1',
-    2: 'Hjemme',
-    6: [at({ 1: 'room-1', 3: 'Gang', 5: [[['p-hall']]] })],
+    2: 'Home',
+    6: [at({ 1: 'room-1', 3: 'Hall', 5: [[['p-hall']]] })],
     7: [
       jProtect({ uuid: 'p-hall', name: 'Hallway', phx: '18B4300000000001', wired: true }),
-      jProtect({ uuid: 'p-kitchen', name: 'Matbod', phx: '18B4300000000002' }),
-      at({ 1: ['homey-1', ['athom-cloud-assistant-devices', 'abc']], 4: 'Stuesensor', 6: 'action.devices.types.SENSOR' }),
+      jProtect({ uuid: 'p-kitchen', name: 'Pantry', phx: '18B4300000000002' }),
+      at({ 1: ['homey-1', ['athom-cloud-assistant-devices', 'abc']], 4: 'Shared sensor', 6: 'action.devices.types.SENSOR' }),
     ],
   })],
 });
@@ -384,7 +383,7 @@ const jSensor = (name, state, silence = 'DISALLOWED') => at({
 const jTraitsFor = (uuid, opts = {}) => [[uuid], [
   ['charging', [
     ['descriptiveCapacityRemaining', jText(opts.battery || 'full')],
-    ['capacityRemainingPercentage', at({ 2: 51 })],
+    ['capacityRemainingPercentage', at({ 2: 80 })],
   ]],
   ['deviceStatus', [['online', at({ 4: 1 })]]],
   ['sensorState', [['currentSensorStateData', at({ 6: [[
